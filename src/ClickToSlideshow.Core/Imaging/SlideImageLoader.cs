@@ -22,9 +22,7 @@ public static class SlideImageLoader
 {
     public static async Task<CanvasBitmap> LoadBitmapAsync(ICanvasResourceCreator resourceCreator, string path)
     {
-        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
-        using IRandomAccessStream stream = await file.OpenReadAsync();
-        BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream);
+        BitmapDecoder decoder = await OpenDecoderAsync(path);
         SoftwareBitmap rawBitmap = await decoder.GetSoftwareBitmapAsync(
             BitmapPixelFormat.Bgra8,
             BitmapAlphaMode.Premultiplied,
@@ -36,9 +34,7 @@ public static class SlideImageLoader
 
     public static async Task<int> DetectExifRotationDegreesAsync(string path)
     {
-        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
-        using IRandomAccessStream stream = await file.OpenReadAsync();
-        BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream);
+        BitmapDecoder decoder = await OpenDecoderAsync(path);
 
         var properties = await decoder.BitmapProperties.GetPropertiesAsync(["System.Photo.Orientation"]);
         ushort exifOrientation = properties.TryGetValue("System.Photo.Orientation", out BitmapTypedValue value)
@@ -56,4 +52,11 @@ public static class SlideImageLoader
         8 => 270,
         _ => 0,
     };
+
+    private static async Task<BitmapDecoder> OpenDecoderAsync(string path)
+    {
+        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        using IRandomAccessStream stream = await file.OpenReadAsync();
+        return await BitmapDecoder.CreateAsync(stream);
+    }
 }
