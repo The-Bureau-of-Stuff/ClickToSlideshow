@@ -33,6 +33,11 @@
                     <TextBlock x:Uid="ZoomLabel" VerticalAlignment="Center"/>
                     <Slider x:Name="ZoomSlider" Minimum="120" Maximum="400" Value="200" Width="200"/>
                     <Button
+                        x:Uid="OpenButton"
+                        Click="OpenButton_Click"
+                        Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
+                        BorderBrush="{ThemeResource AppToolbarButtonBorderBrush}"/>
+                    <Button
                         x:Uid="UndoButton"
                         Click="UndoButton_Click"
                         Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
@@ -58,10 +63,11 @@
                         VerticalAlignment="Center"
                         Text="{Binding Slides.Count, Converter={StaticResource SlideCount}}"/>
 
-                    <!-- Primary action (spec §4.3) — Save (MP4/PPTX/JSON) is M4, not yet built.
-                         No IsEnabled binding: the empty-project no-op is handled in the click
-                         handler itself, same reason ErrorMessage below uses {Binding} not
-                         x:Bind — x:Bind + Converter doesn't compile at a Window root. -->
+                    <!-- Primary actions (spec §4.3). No IsEnabled binding on either: the
+                         empty-project no-op is handled in each click handler itself, same reason
+                         ErrorMessage below uses {Binding} not x:Bind — x:Bind + Converter doesn't
+                         compile at a Window root. Save's PowerPoint (PPTX) item is M5 — absent,
+                         not disabled. -->
                     <Button
                         x:Uid="PlayButton"
                         Click="PlayButton_Click"
@@ -72,6 +78,17 @@
                             <TextBlock x:Uid="PlayButtonText"/>
                         </StackPanel>
                     </Button>
+                    <SplitButton
+                        x:Uid="SaveButton"
+                        Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
+                        BorderBrush="{ThemeResource AppToolbarButtonBorderBrush}">
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="Bottom">
+                                <MenuFlyoutItem x:Uid="SaveVideoItem" Click="SaveVideo_Click"/>
+                                <MenuFlyoutItem x:Uid="SaveProjectItem" Click="SaveProjectJson_Click"/>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
                 </StackPanel>
             </Grid>
 
@@ -518,6 +535,34 @@
                 Message="{x:Bind ViewModel.SkippedFilesMessage, Mode=OneWay}"
                 IsOpen="{x:Bind ViewModel.HasSkippedFiles, Mode=OneWay}"
                 IsClosable="True"/>
+
+            <StackPanel
+                x:Name="SaveProgressPanel"
+                Orientation="Horizontal"
+                Spacing="8"
+                Visibility="Collapsed"
+                Background="{ThemeResource AppPanelBackgroundBrush}"
+                BorderBrush="{ThemeResource AppPanelBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Padding="12,8">
+                <ProgressBar x:Name="SaveProgressBar" Minimum="0" Maximum="100" Width="240" VerticalAlignment="Center"/>
+                <Button x:Uid="CancelSaveButton" Click="CancelSaveButton_Click"/>
+            </StackPanel>
+
+            <InfoBar
+                x:Name="SaveSuccessInfoBar"
+                x:Uid="SaveSuccessInfoBar"
+                Severity="Success"
+                IsOpen="False"
+                IsClosable="True">
+                <InfoBar.Content>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Uid="OpenSavedFileButton" Click="OpenSavedFile_Click"/>
+                        <Button x:Uid="ShowInFolderButton" Click="ShowSavedFileInFolder_Click"/>
+                    </StackPanel>
+                </InfoBar.Content>
+            </InfoBar>
         </StackPanel>
 
         <!-- Classic {Binding}, not x:Bind: x:Bind + Converter fails to compile when the

@@ -2,10 +2,9 @@
 
 ## Overview
 M1 (core render engine, `ClickToSlideshow.Cli`), M2 (WinUI 3 editor shell,
-`ClickToSlideshow.App`), and M3 (fullscreen playback, same `.App` project) are all built and
-verified — see `docs/clickto-slideshow-spec.md` and `docs/clickto-slideshow-decisions.md` for
-the full design. M4 (save flows: MP4/PPTX/JSON) has not started; `MainViewModel` still has no
-`SaveAsync`.
+`ClickToSlideshow.App`), M3 (fullscreen playback, same `.App` project), and M4 (save flows: MP4
+and project JSON) are all built and verified — see `docs/clickto-slideshow-spec.md` and
+`docs/clickto-slideshow-decisions.md` for the full design. PPTX (M5) has not started.
 
 ## Architecture
 Three of five planned projects exist: `ClickToSlideshow.Core` (timeline model, frame composer,
@@ -38,7 +37,17 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
 - `src/ClickToSlideshow.Core/SlideshowRenderer.cs` — `EffectiveProject(project)`: always returns
   an independent clone (FitSlides-scaled if applicable), shared by the MP4 exporter and the
   player so both compute `AudioMatch` identically and neither can be corrupted by a still-open
-  editor mutating its live `SlideshowProject` mid-render/mid-playback.
+  editor mutating its live `SlideshowProject` mid-render/mid-playback. `Clone(project)` (M4) is
+  the same always-clone guarantee *without* FitSlides scaling, for project-JSON save — a saved
+  project must round-trip the user's own stored durations exactly (spec §4.2).
+- `src/ClickToSlideshow.Core/Serialization/SlideshowProjectFile.cs` (M4) — project-JSON
+  read/write (spec §4.8). Source paths are stored relative to the project file's own directory
+  where possible (`Path.GetRelativePath`, which already falls back to absolute across different
+  roots with no extra branching needed); `BackgroundColor` maps to a plain hex string since
+  `System.Text.Json` has no useful default representation for the WinRT `Color` struct. Rejects
+  loading a `FormatVersion` newer than `SlideshowProject.CurrentFormatVersion`. Per-slide
+  missing-source detection is deliberately **not** done here — `MainViewModel.LoadProjectAsync`
+  reuses the existing per-tile decode-failure pipeline for that instead (see below).
 - `src/ClickToSlideshow.Core/Playback/AudioSequencer.cs` — pure function (M3): given
   `AudioMatch` and which track just ended, decides the next track index to play or `null`
   (stop/silence). Live-triggered mirror of the muxer's Loop/Trim sequencing, independently
@@ -47,7 +56,14 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
 - `src/ClickToSlideshow.App/ViewModels/MainViewModel.cs` — grid/audio-strip state: load (folder
   path or `--list`/`--skipped`), sort, drag-reorder, rotate, remove, undo (20-deep), audio-track
   management, and the project-settings proxies (default duration, transition, resolution, fit,
-  background colour, `AudioMatch`) that drive the runtime bar.
+  background colour, `AudioMatch`) that drive the runtime bar. `LoadProjectAsync` (M4) rebuilds
+  the grid/audio-strip/options from a loaded `SlideshowProject` — modeled directly on the
+  existing folder-load path, including reusing `LoadSlideAsync`'s per-tile error state for a
+  missing image source, so "report missing sources per-slide" (spec §4.8) needed no new UI.
+- `src/ClickToSlideshow.App/State/SaveFileNaming.cs` (M4) — default output filename
+  (`Slideshow_yyyy-MM-dd{extension}`) and `" (2)"`/`" (3)"` collision resolution, ported from
+  `Img2PDF.App`'s file of the same name (its own doc comment explains why a date stamp beats a
+  source-derived name: it avoids the Save dialog's own folder-name-autocomplete collision).
 - `src/ClickToSlideshow.App/ViewModels/SlideItem.cs` — wraps one `Slide`; domain fields
   (duration/rotation/transition override) write through to the underlying `Slide`, UI-only
   fields (thumbnail, loading/error state, selection) stay local.
@@ -166,3 +182,26 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     code-reviewed and share code paths already exercised (the same `SetPresenter` call; the same
     `SeekToSlide` as ←) but weren't independently screenshot-confirmed this pass. Multi-monitor
     default-to-non-primary logic is code-reviewed only — this dev machine has a single display.
+- **M4 (save flows: MP4 and project JSON) built and verified (2026-09-02).** Interactively
+  exercised end-to-end: Save → Video (MP4) (picker with the correct default name/type, progress
+  bar advancing, a real playable 3840×2160 H.264/AAC output confirmed via `ffprobe`), Save →
+  Project (JSON) (picker, then the written file inspected directly — correct relative source
+  paths, human-readable enum strings, every option field present), Open (full grid/audio-strip/
+  options reload from that same file, including all four previously un-bound `ComboBox`es —
+  `TransitionKind`/`Resolution`/`FitMode`/`AudioMatch` — correctly re-selecting the saved value),
+  and the missing-source path (moved the source image and audio file on disk between save and
+  reopen: the image tile showed the new "file not found" message via its existing per-tile error
+  flyout, the audio track was silently dropped and reported through the skipped-files banner,
+  and the rest of the project loaded normally rather than refusing outright, per spec §4.8).
+  - **Cancellation and partial-output cleanup were verified directly against
+    `SlideshowRenderer.RenderAsync`** (a token cancelled 50ms in) rather than by winning a race
+    against the on-screen Cancel button — the 3-slide/14-second test show transcodes fast enough
+    at hardware-accelerated speed that reliably clicking Cancel mid-export through UI Automation
+    before it finished wasn't achievable. Confirmed: `OperationCanceledException` propagates, the
+    output path is never left behind, and (on an uncancelled run) `IProgress<double>` reports 421
+    monotonically increasing values ending at 1.0 for that same show. The Cancel *button's*
+    on-screen click was code-reviewed (`_saveCts?.Cancel()`) but not independently exercised.
+  - **No unsaved-changes warning on Open** — clicking Open while the editor has unsaved edits
+    replaces the project outright, undo stack included. Confirmed with the user's plan approval
+    as an accepted gap, not silently cut; flagged again here since it's easy to trip over.
+  - PPTX is not in the Save menu this milestone (M5) — absent, not a disabled placeholder.

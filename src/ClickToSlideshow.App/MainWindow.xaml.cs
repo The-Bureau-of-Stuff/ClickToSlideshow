@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
+using ClickToSlideshow.App.Diagnostics;
 using ClickToSlideshow.App.State;
 using ClickToSlideshow.App.ViewModels;
 using ClickToSlideshow.Core.Imaging;
@@ -26,6 +28,15 @@ public sealed partial class MainWindow : Window
     private static readonly ResourceLoader ResourceLoader = new();
 
     private SlideItem? _previewItem;
+    private CancellationTokenSource? _saveCts;
+
+    // Looks redundant with _saveCts (both guard "a save is in progress"), but isn't: _saveCts is
+    // only assigned after SaveVideo_Click's own file picker returns, and SaveProjectJson_Click
+    // never creates one at all. _isSaving is what blocks a Save→Video click from starting a real
+    // export while a Save→Project picker (or the other way around) is still open — a gap
+    // `_saveCts is not null` alone wouldn't cover.
+    private bool _isSaving;
+    private string? _lastSavedPath;
 
     public MainWindow(string? folderPath)
     {
@@ -138,6 +149,139 @@ public sealed partial class MainWindow : Window
         // PlayerWindow activates itself during construction (needs to be shown before it can
         // switch to a fullscreen presenter) — nothing further to do here.
         _ = new PlayerWindow(ViewModel.CreatePlaybackSnapshot());
+    }
+
+    private async void OpenButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker { ViewMode = PickerViewMode.List };
+        picker.FileTypeFilter.Add(".json");
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+
+        StorageFile? file = await picker.PickSingleFileAsync();
+        if (file is null)
+        {
+            return;
+        }
+
+        await ViewModel.LoadProjectAsync(file.Path);
+        SyncOptionsControlsFromViewModel();
+    }
+
+    private async void SaveVideo_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Slides.Count == 0 || _isSaving)
+        {
+            return;
+        }
+
+        StorageFile? file = await PickSaveFileAsync(PickerLocationId.VideosLibrary, "SaveVideoFileTypeLabel", ".mp4");
+        if (file is null)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        SaveProgressPanel.Visibility = Visibility.Visible;
+        SaveProgressBar.Value = 0;
+
+        _saveCts = new CancellationTokenSource();
+        var progress = new Progress<double>(fraction => DispatcherQueue.TryEnqueue(() => SaveProgressBar.Value = fraction * 100));
+
+        try
+        {
+            await ViewModel.RenderVideoAsync(file.Path, progress, _saveCts.Token);
+            _lastSavedPath = file.Path;
+            SaveSuccessInfoBar.Message = file.Name;
+            SaveSuccessInfoBar.IsOpen = true;
+        }
+        catch (OperationCanceledException)
+        {
+            // SlideshowRenderer.RenderAsync already cleans up any partial outputPath on
+            // cancellation — nothing left for this layer to delete.
+        }
+        catch (Exception ex)
+        {
+            AppLog.LogError("SaveVideo_Click", ex);
+            ViewModel.ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            SaveProgressPanel.Visibility = Visibility.Collapsed;
+            _saveCts.Dispose();
+            _saveCts = null;
+            _isSaving = false;
+        }
+    }
+
+    private void SaveProjectJson_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Slides.Count == 0 || _isSaving)
+        {
+            return;
+        }
+
+        _ = SaveProjectJsonAsync();
+    }
+
+    private async Task SaveProjectJsonAsync()
+    {
+        StorageFile? file = await PickSaveFileAsync(PickerLocationId.DocumentsLibrary, "SaveProjectFileTypeLabel", ".json");
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            ViewModel.SaveProjectJson(file.Path);
+            _lastSavedPath = file.Path;
+            SaveSuccessInfoBar.Message = file.Name;
+            SaveSuccessInfoBar.IsOpen = true;
+        }
+        catch (Exception ex)
+        {
+            AppLog.LogError("SaveProjectJson_Click", ex);
+            ViewModel.ErrorMessage = ex.Message;
+        }
+    }
+
+    // Shared by SaveVideo_Click and SaveProjectJsonAsync — same picker/naming shape, differing
+    // only in the library the picker opens to, the file-type label, and the extension.
+    private async Task<StorageFile?> PickSaveFileAsync(PickerLocationId startLocation, string fileTypeLabelResourceKey, string extension)
+    {
+        var picker = new FileSavePicker
+        {
+            SuggestedStartLocation = startLocation,
+            SettingsIdentifier = "SaveFolder",
+        };
+        picker.FileTypeChoices.Add(ResourceLoader.GetString(fileTypeLabelResourceKey), new List<string> { extension });
+
+        string desiredName = SaveFileNaming.ComputeDefaultFileName(extension);
+        string resolvedName = ViewModel.FolderPath is not null
+            ? SaveFileNaming.ResolveCollision(ViewModel.FolderPath, desiredName)
+            : desiredName;
+        picker.SuggestedFileName = Path.GetFileNameWithoutExtension(resolvedName);
+
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        return await picker.PickSaveFileAsync();
+    }
+
+    private void CancelSaveButton_Click(object sender, RoutedEventArgs e) => _saveCts?.Cancel();
+
+    private void OpenSavedFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastSavedPath is not null)
+        {
+            Process.Start(new ProcessStartInfo(_lastSavedPath) { UseShellExecute = true });
+        }
+    }
+
+    private void ShowSavedFileInFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastSavedPath is not null)
+        {
+            Process.Start("explorer.exe", $"/select,\"{_lastSavedPath}\"");
+        }
     }
 
     private bool _optionsExpanded;
@@ -338,6 +482,23 @@ public sealed partial class MainWindow : Window
     // matches SlideshowProject's own default for that property (see MainWindow.xaml).
     private static T SelectedOption<T>(ComboBox combo) where T : struct, Enum =>
         Enum.Parse<T>((string)((ComboBoxItem)combo.SelectedItem).Tag);
+
+    // Reverse of SelectedOption<T> — used only after a project JSON load, to bring these four
+    // un-bound ComboBoxes back in sync with the values LoadProjectAsync just wrote into
+    // ViewModel (DefaultSlideMs/TransitionMs/BackgroundColor are x:Bind and update themselves).
+    private static void SetSelectedOption<T>(ComboBox combo, T value) where T : struct, Enum
+    {
+        string tag = value.ToString();
+        combo.SelectedItem = combo.Items.OfType<ComboBoxItem>().First(item => (string)item.Tag == tag);
+    }
+
+    private void SyncOptionsControlsFromViewModel()
+    {
+        SetSelectedOption(TransitionKindCombo, ViewModel.TransitionKind);
+        SetSelectedOption(ResolutionCombo, ViewModel.Resolution);
+        SetSelectedOption(FitModeCombo, ViewModel.FitMode);
+        SetSelectedOption(AudioMatchCombo, ViewModel.AudioMatch);
+    }
 
     private void TransitionKindCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

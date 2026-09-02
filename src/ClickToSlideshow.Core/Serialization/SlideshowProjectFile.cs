@@ -1,0 +1,165 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ClickToSlideshow.Core.Model;
+using Windows.UI;
+
+namespace ClickToSlideshow.Core.Serialization;
+
+/// <summary>
+/// Reads and writes the project-JSON output (spec §4.8). Source paths are stored relative to
+/// the project file's own directory where possible, falling back to absolute automatically —
+/// <see cref="Path.GetRelativePath(string, string)"/> already returns the input unchanged when
+/// the two paths don't share a root (e.g. different drives), so no separate fallback branch is
+/// needed. <see cref="SlideshowProject.BackgroundColor"/> (a WinRT <see cref="Color"/> struct)
+/// is mapped to a plain hex string — it has no useful default JSON representation.
+/// </summary>
+public static class SlideshowProjectFile
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static void Save(SlideshowProject project, string path)
+    {
+        string baseDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+
+        var dto = new ProjectDto
+        {
+            FormatVersion = project.FormatVersion,
+            Slides = project.Slides
+                .Select(slide => new SlideDto
+                {
+                    SourcePath = Path.GetRelativePath(baseDirectory, slide.SourcePath),
+                    DurationMs = slide.DurationMs,
+                    RotationDegrees = slide.RotationDegrees,
+                    TransitionIn = slide.TransitionIn,
+                })
+                .ToList(),
+            AudioTracks = project.AudioTracks
+                .Select(track => new AudioTrackDto
+                {
+                    SourcePath = Path.GetRelativePath(baseDirectory, track.SourcePath),
+                    DurationMs = track.DurationMs,
+                })
+                .ToList(),
+            DefaultSlideMs = project.DefaultSlideMs,
+            TransitionKind = project.TransitionKind,
+            TransitionMs = project.TransitionMs,
+            Resolution = project.Resolution,
+            FitMode = project.FitMode,
+            BackgroundColor = ToHex(project.BackgroundColor),
+            AudioMatch = project.AudioMatch,
+        };
+
+        string? directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        File.WriteAllText(path, JsonSerializer.Serialize(dto, JsonOptions));
+    }
+
+    public static SlideshowProject Load(string path)
+    {
+        string json = File.ReadAllText(path);
+        ProjectDto dto = JsonSerializer.Deserialize<ProjectDto>(json, JsonOptions)
+            ?? throw new InvalidOperationException($"'{path}' is not a valid ClickTo: Slideshow project file.");
+
+        if (dto.FormatVersion > SlideshowProject.CurrentFormatVersion)
+        {
+            throw new InvalidOperationException(
+                $"'{path}' was saved by a newer version of ClickTo: Slideshow (format {dto.FormatVersion}) "
+                + $"and can't be opened by this version (format {SlideshowProject.CurrentFormatVersion}).");
+        }
+
+        string baseDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+
+        return new SlideshowProject
+        {
+            FormatVersion = dto.FormatVersion,
+            Slides = dto.Slides
+                .Select(slide => new Slide
+                {
+                    SourcePath = ResolvePath(baseDirectory, slide.SourcePath),
+                    DurationMs = slide.DurationMs,
+                    RotationDegrees = slide.RotationDegrees,
+                    TransitionIn = slide.TransitionIn,
+                })
+                .ToList(),
+            AudioTracks = dto.AudioTracks
+                .Select(track => new AudioTrack
+                {
+                    SourcePath = ResolvePath(baseDirectory, track.SourcePath),
+                    DurationMs = track.DurationMs,
+                })
+                .ToList(),
+            DefaultSlideMs = dto.DefaultSlideMs,
+            TransitionKind = dto.TransitionKind,
+            TransitionMs = dto.TransitionMs,
+            Resolution = dto.Resolution,
+            FitMode = dto.FitMode,
+            BackgroundColor = FromHex(dto.BackgroundColor),
+            AudioMatch = dto.AudioMatch,
+        };
+    }
+
+    // Only string math — never touches the filesystem, so a moved/missing source doesn't affect
+    // loading the project itself (per-slide missing-source reporting is the App layer's job,
+    // via the same decode pipeline that already reports a codec-missing file).
+    private static string ResolvePath(string baseDirectory, string storedPath) =>
+        Path.IsPathRooted(storedPath) ? storedPath : Path.GetFullPath(Path.Combine(baseDirectory, storedPath));
+
+    private static string ToHex(Color color) => $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
+
+    private static Color FromHex(string hex) => new()
+    {
+        A = Convert.ToByte(hex.Substring(1, 2), 16),
+        R = Convert.ToByte(hex.Substring(3, 2), 16),
+        G = Convert.ToByte(hex.Substring(5, 2), 16),
+        B = Convert.ToByte(hex.Substring(7, 2), 16),
+    };
+
+    private sealed class ProjectDto
+    {
+        public int FormatVersion { get; set; }
+
+        public List<SlideDto> Slides { get; set; } = [];
+
+        public List<AudioTrackDto> AudioTracks { get; set; } = [];
+
+        public int DefaultSlideMs { get; set; }
+
+        public TransitionKind TransitionKind { get; set; }
+
+        public int TransitionMs { get; set; }
+
+        public Resolution Resolution { get; set; }
+
+        public FitMode FitMode { get; set; }
+
+        public string BackgroundColor { get; set; } = "#FF000000";
+
+        public AudioMatch AudioMatch { get; set; }
+    }
+
+    private sealed class SlideDto
+    {
+        public string SourcePath { get; set; } = "";
+
+        public int? DurationMs { get; set; }
+
+        public int RotationDegrees { get; set; }
+
+        public TransitionKind? TransitionIn { get; set; }
+    }
+
+    private sealed class AudioTrackDto
+    {
+        public string SourcePath { get; set; } = "";
+
+        public int DurationMs { get; set; }
+    }
+}

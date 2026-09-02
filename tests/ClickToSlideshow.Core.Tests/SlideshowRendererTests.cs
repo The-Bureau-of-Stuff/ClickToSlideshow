@@ -80,4 +80,31 @@ public class SlideshowRendererTests
         Assert.Equal(4000, project.Slides[0].DurationMs);
         Assert.Equal(4000, project.Slides[1].DurationMs);
     }
+
+    [Fact]
+    public void Clone_ReturnsIndependentClone()
+    {
+        SlideshowProject project = TwoSlideProject(AudioMatch.Loop);
+        Slide original = project.Slides[0];
+
+        SlideshowProject clone = SlideshowRenderer.Clone(project);
+        project.Slides.Clear();
+
+        Assert.NotSame(original, clone.Slides[0]);
+        Assert.Equal(2, clone.Slides.Count);
+    }
+
+    [Fact]
+    public void Clone_UnlikeEffectiveProject_NeverAppliesFitSlidesScaling()
+    {
+        // Same 9000ms show / 6000ms track FitSlides math as EffectiveProject_FitSlides_
+        // ScalesSlideDurationsToMatchAudioLength above, which scales to 2500ms — Clone must
+        // ignore AudioMatch entirely and keep the caller's stored 4000ms durations.
+        SlideshowProject project = TwoSlideProject(AudioMatch.FitSlides);
+
+        SlideshowProject clone = SlideshowRenderer.Clone(project);
+
+        Assert.Equal(4000, clone.Slides[0].DurationMs);
+        Assert.Equal(4000, clone.Slides[1].DurationMs);
+    }
 }

@@ -23,7 +23,10 @@ public static class Mp4VideoRenderer
     private static readonly TimeSpan FrameDuration = TimeSpan.FromSeconds(1.0 / 30.0);
 
     public static async Task RenderVideoOnlyAsync(
-        SlideshowProject project, string outputPath, CancellationToken cancellationToken = default)
+        SlideshowProject project,
+        string outputPath,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (project.Slides.Count == 0)
         {
@@ -105,6 +108,7 @@ public static class Mp4VideoRenderer
 
                     TimeSpan t = nextTimestamp;
                     nextTimestamp += FrameDuration;
+                    progress?.Report(nextTimestamp.TotalMilliseconds / project.Runtime.TotalMilliseconds);
 
                     SlidePosition position = SlideTimeline.Locate(project, t);
                     await EnsureDecodedAsync(position.SlideIndex);
@@ -144,24 +148,47 @@ public static class Mp4VideoRenderer
 
         var transcoder = new MediaTranscoder { HardwareAccelerationEnabled = true };
 
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
-        File.WriteAllBytes(outputPath, []);
-        StorageFile outputFile = await StorageFile.GetFileFromPathAsync(outputPath);
-        using IRandomAccessStream outputStream = await outputFile.OpenAsync(FileAccessMode.ReadWrite);
-
-        PrepareTranscodeResult prepareResult =
-            await transcoder.PrepareMediaStreamSourceTranscodeAsync(streamSource, outputStream, profile);
-        if (!prepareResult.CanTranscode)
+        try
         {
-            throw new InvalidOperationException(
-                $"Cannot transcode slideshow to MP4: {prepareResult.FailureReason}.");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+            File.WriteAllBytes(outputPath, []);
+            StorageFile outputFile = await StorageFile.GetFileFromPathAsync(outputPath);
+            using IRandomAccessStream outputStream = await outputFile.OpenAsync(FileAccessMode.ReadWrite);
+
+            PrepareTranscodeResult prepareResult =
+                await transcoder.PrepareMediaStreamSourceTranscodeAsync(streamSource, outputStream, profile);
+            if (!prepareResult.CanTranscode)
+            {
+                throw new InvalidOperationException(
+                    $"Cannot transcode slideshow to MP4: {prepareResult.FailureReason}.");
+            }
+
+            await prepareResult.TranscodeAsync().AsTask(cancellationToken);
         }
-
-        await prepareResult.TranscodeAsync().AsTask(cancellationToken);
-
-        foreach (CanvasBitmap bitmap in decodedBitmaps.Values)
+        catch
         {
-            bitmap.Dispose();
+            // A cancelled or failed transcode can leave the pre-created placeholder (or a
+            // partially-written file) behind at outputPath (spec §5: "must clean up partial
+            // output") — File.Delete no-ops if it was never created. Caught broadly (not just
+            // IOException): a read-only attribute or a brief AV/indexer lock throws
+            // UnauthorizedAccessException, and a failed cleanup attempt must never replace the
+            // real exception below with its own.
+            try
+            {
+                File.Delete(outputPath);
+            }
+            catch (Exception)
+            {
+            }
+
+            throw;
+        }
+        finally
+        {
+            foreach (CanvasBitmap bitmap in decodedBitmaps.Values)
+            {
+                bitmap.Dispose();
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ using ClickToSlideshow.App.State;
 using ClickToSlideshow.Core;
 using ClickToSlideshow.Core.Imaging;
 using ClickToSlideshow.Core.Model;
+using ClickToSlideshow.Core.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -185,6 +186,84 @@ public partial class MainViewModel : ObservableObject
     // FitSlides scaling identically to the MP4 exporter).
     internal SlideshowProject CreatePlaybackSnapshot() => SlideshowRenderer.EffectiveProject(_project);
 
+    // For project-JSON save: unlike CreatePlaybackSnapshot, this must NOT apply FitSlides scaling
+    // — a saved project has to round-trip the user's own stored per-slide durations exactly
+    // (spec §4.2), not the values scaled for the current audio track.
+    internal SlideshowProject CreateSaveSnapshot() => SlideshowRenderer.Clone(_project);
+
+    internal Task RenderVideoAsync(string outputPath, IProgress<double>? progress, CancellationToken cancellationToken) =>
+        SlideshowRenderer.RenderAsync(CreatePlaybackSnapshot(), outputPath, progress: progress, cancellationToken: cancellationToken);
+
+    internal void SaveProjectJson(string outputPath) => SlideshowProjectFile.Save(CreateSaveSnapshot(), outputPath);
+
+    // Replaces the current project outright (Slides/AudioTracks cleared first) — unlike
+    // LoadSlidesAsync, which only ever runs against a fresh, empty VM, Open can be clicked with a
+    // project already loaded. No unsaved-changes prompt: flagged as a known gap, not silently cut.
+    internal async Task LoadProjectAsync(string jsonPath)
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        try
+        {
+            SlideshowProject loaded = SlideshowProjectFile.Load(jsonPath);
+            FolderPath = Path.GetDirectoryName(jsonPath);
+
+            DefaultSlideMs = loaded.DefaultSlideMs;
+            TransitionKind = loaded.TransitionKind;
+            TransitionMs = loaded.TransitionMs;
+            Resolution = loaded.Resolution;
+            FitMode = loaded.FitMode;
+            BackgroundColor = loaded.BackgroundColor;
+            AudioMatch = loaded.AudioMatch;
+
+            List<AudioTrack> foundAudioTracks = [];
+            List<string> missingAudioNames = [];
+            foreach (AudioTrack track in loaded.AudioTracks)
+            {
+                if (File.Exists(track.SourcePath))
+                {
+                    foundAudioTracks.Add(track);
+                }
+                else
+                {
+                    missingAudioNames.Add(Path.GetFileName(track.SourcePath));
+                }
+            }
+
+            SetSkippedFiles(missingAudioNames, "MissingAudioTracksFormat");
+
+            _suppressCollectionTracking = true;
+            Slides.Clear();
+            AudioTracks.Clear();
+            foreach (Slide slide in loaded.Slides)
+            {
+                Slides.Add(new SlideItem(slide));
+            }
+
+            foreach (AudioTrack track in foundAudioTracks)
+            {
+                AudioTracks.Add(new AudioTrackItem(track));
+            }
+            _suppressCollectionTracking = false;
+            RenumberSlides();
+            RenumberAudioTracks();
+            _undoStack.Clear();
+
+            // Missing image sources surface here as a per-tile HasError (same codec-missing path
+            // LoadSlideAsync already handles) — no separate upfront existence check needed.
+            await Task.WhenAll(Slides.Select(LoadSlideAsync));
+        }
+        catch (Exception ex)
+        {
+            AppLog.LogError("LoadProjectAsync", ex);
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
     public static bool IsSupportedImage(string path) =>
         SupportedImageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
@@ -226,12 +305,12 @@ public partial class MainViewModel : ObservableObject
         return LoadSlidesAsync(filePaths);
     }
 
-    private void SetSkippedFiles(IReadOnlyList<string> skippedNames)
+    private void SetSkippedFiles(IReadOnlyList<string> skippedNames, string formatResourceKey = "SkippedFilesFormat")
     {
         HasSkippedFiles = skippedNames.Count > 0;
         SkippedFilesMessage = HasSkippedFiles
             ? string.Format(
-                ResourceLoader.GetString("SkippedFilesFormat"), skippedNames.Count, string.Join(", ", skippedNames))
+                ResourceLoader.GetString(formatResourceKey), skippedNames.Count, string.Join(", ", skippedNames))
             : null;
     }
 
@@ -666,6 +745,14 @@ public partial class MainViewModel : ObservableObject
 
     private static (string Message, Uri? StoreLinkUri) DescribeLoadError(Exception ex, string sourcePath)
     {
+        // Checked directly (not by exception type) since a reopened project makes "the source
+        // moved or was deleted" a first-class scenario, and WinRT's own exception shape for a
+        // missing file isn't consistent enough to pattern-match on reliably.
+        if (!File.Exists(sourcePath))
+        {
+            return (ResourceLoader.GetString("SourceFileMissingMessage"), null);
+        }
+
         if (ex.HResult == WinCodecErrComponentNotFound &&
             CodecFixLinks.GetFixLink(Path.GetExtension(sourcePath)) is (string messageKey, Uri storeLinkUri))
         {

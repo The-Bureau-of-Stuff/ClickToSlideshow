@@ -15,27 +15,51 @@ public static class SlideshowRenderer
         SlideshowProject project,
         string outputPath,
         IAudioMuxer? audioMuxer = null,
+        IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
     {
         SlideshowProject effective = EffectiveProject(project);
 
-        if (effective.AudioTracks.Count == 0)
-        {
-            await Mp4VideoRenderer.RenderVideoOnlyAsync(effective, outputPath, cancellationToken);
-            return;
-        }
-
-        string videoOnlyPath = Path.Combine(Path.GetTempPath(), "ClickToSlideshow", $"{Guid.NewGuid()}.mp4");
         try
         {
-            await Mp4VideoRenderer.RenderVideoOnlyAsync(effective, videoOnlyPath, cancellationToken);
+            if (effective.AudioTracks.Count == 0)
+            {
+                await Mp4VideoRenderer.RenderVideoOnlyAsync(effective, outputPath, progress, cancellationToken);
+                return;
+            }
 
-            IAudioMuxer muxer = audioMuxer ?? new MediaCompositionAudioMuxer();
-            await muxer.MuxAsync(videoOnlyPath, effective, outputPath, cancellationToken);
+            string videoOnlyPath = Path.Combine(Path.GetTempPath(), "ClickToSlideshow", $"{Guid.NewGuid()}.mp4");
+            try
+            {
+                await Mp4VideoRenderer.RenderVideoOnlyAsync(effective, videoOnlyPath, progress, cancellationToken);
+
+                IAudioMuxer muxer = audioMuxer ?? new MediaCompositionAudioMuxer();
+                await muxer.MuxAsync(videoOnlyPath, effective, outputPath, cancellationToken);
+            }
+            finally
+            {
+                File.Delete(videoOnlyPath);
+            }
         }
-        finally
+        catch
         {
-            File.Delete(videoOnlyPath);
+            // Cancelled or failed mid-mux: outputPath may have been created/partially written by
+            // the muxer (spec §5: "must clean up partial output"). The video-only path above
+            // cleans up after itself via Mp4VideoRenderer's own guard, so this only ever has real
+            // work to do in the audio-mux branch — but is harmless (File.Delete no-ops on a
+            // missing file) to run unconditionally.
+            // Best-effort: a read-only attribute or a brief AV/indexer lock on the file we just
+            // wrote throws UnauthorizedAccessException, not IOException — caught broadly so a
+            // failed cleanup attempt never replaces the real exception below with its own.
+            try
+            {
+                File.Delete(outputPath);
+            }
+            catch (Exception)
+            {
+            }
+
+            throw;
         }
     }
 
@@ -53,8 +77,17 @@ public static class SlideshowRenderer
     {
         return project.AudioMatch == AudioMatch.FitSlides && project.AudioTracks.Count > 0
             ? WithSlideDurationsFitToAudio(project)
-            : CloneWithSlides(project, CloneSlides(project.Slides), project.DefaultSlideMs);
+            : Clone(project);
     }
+
+    /// <summary>
+    /// An independent clone of <paramref name="project"/> with no FitSlides duration scaling
+    /// applied — unlike <see cref="EffectiveProject"/>, which scales durations for rendering,
+    /// this is for callers (project-JSON save) that need the user's own stored numbers to
+    /// round-trip exactly (spec §4.2: "FitSlides ... never rewrites the stored per-slide values").
+    /// </summary>
+    public static SlideshowProject Clone(SlideshowProject project) =>
+        CloneWithSlides(project, CloneSlides(project.Slides), project.DefaultSlideMs);
 
     /// <summary>
     /// FitSlides scales every slide duration proportionally so the show matches the audio, and
@@ -70,7 +103,7 @@ public static class SlideshowRenderer
 
         if (currentSlideMs <= 0 || targetSlideMs <= 0)
         {
-            return CloneWithSlides(project, CloneSlides(project.Slides), project.DefaultSlideMs);
+            return Clone(project);
         }
 
         double scale = (double)targetSlideMs / currentSlideMs;
