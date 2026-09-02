@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- Toolbar -->
+  <data name="ZoomLabel.Text" xml:space="preserve"><value>Zoom</value></data>
+  <data name="UndoButton.Content" xml:space="preserve"><value>Undo</value></data>
+  <data name="UndoButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Undo the last change</value></data>
+  <data name="UndoButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Undo</value></data>
+  <data name="SortButton.Content" xml:space="preserve"><value>Sort</value></data>
+  <data name="SortButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Change slide order</value></data>
+  <data name="SortButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Sort</value></data>
+  <data name="SortByNameItem.Text" xml:space="preserve"><value>Name (natural)</value></data>
+  <data name="SortByDateTakenItem.Text" xml:space="preserve"><value>Date taken</value></data>
+  <data name="SortByDateModifiedItem.Text" xml:space="preserve"><value>Date modified</value></data>
+  <data name="ReverseOrderItem.Text" xml:space="preserve"><value>Reverse current</value></data>
+
+  <!-- Options panel -->
+  <data name="OptionsHeaderText.Text" xml:space="preserve"><value>Options</value></data>
+  <data name="DefaultDurationLabel.Text" xml:space="preserve"><value>Default slide duration (ms)</value></data>
+  <data name="TransitionDurationLabel.Text" xml:space="preserve"><value>Transition duration (ms)</value></data>
+  <data name="TransitionKindLabel.Text" xml:space="preserve"><value>Transition</value></data>
+  <data name="TransitionCrossfadeItem.Content" xml:space="preserve"><value>Crossfade</value></data>
+  <data name="TransitionCutItem.Content" xml:space="preserve"><value>Cut</value></data>
+  <data name="TransitionFadeThroughBlackItem.Content" xml:space="preserve"><value>Fade through black</value></data>
+  <data name="TransitionPushLeftItem.Content" xml:space="preserve"><value>Push left</value></data>
+  <data name="TransitionPushRightItem.Content" xml:space="preserve"><value>Push right</value></data>
+  <data name="TransitionPushUpItem.Content" xml:space="preserve"><value>Push up</value></data>
+  <data name="TransitionPushDownItem.Content" xml:space="preserve"><value>Push down</value></data>
+  <data name="ResolutionLabel.Text" xml:space="preserve"><value>Resolution</value></data>
+  <data name="Resolution1080pItem.Content" xml:space="preserve"><value>1080p</value></data>
+  <data name="Resolution2160pItem.Content" xml:space="preserve"><value>2160p (4K)</value></data>
+  <data name="ResolutionOriginalItem.Content" xml:space="preserve"><value>Original</value></data>
+  <data name="FitModeLabel.Text" xml:space="preserve"><value>Fit</value></data>
+  <data name="FitModeFitItem.Content" xml:space="preserve"><value>Fit (letterbox)</value></data>
+  <data name="FitModeFillItem.Content" xml:space="preserve"><value>Fill (crop)</value></data>
+  <data name="BackgroundColorLabel.Text" xml:space="preserve"><value>Background colour</value></data>
+
+  <!-- Empty state -->
+  <data name="EmptyStateText.Text" xml:space="preserve"><value>Choose a folder of photos to get started</value></data>
+  <data name="ChooseFolderButton.Content" xml:space="preserve"><value>Choose folder&#8230;</value></data>
+  <data name="ChooseFolderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Choose folder</value></data>
+
+  <!-- Slide tile -->
+  <data name="LoadingText.Text" xml:space="preserve"><value>Loading&#8230;</value></data>
+  <data name="CantLoadText.Text" xml:space="preserve"><value>Can't load</value></data>
+  <data name="PreviewSlideButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Preview slide</value></data>
+  <data name="PreviewSlideButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Preview slide</value></data>
+  <data name="TileRotateButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Rotate right</value></data>
+  <data name="TileRotateButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Rotate right</value></data>
+  <data name="TileRemoveButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Remove from show</value></data>
+  <data name="TileRemoveButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Remove from show</value></data>
+  <data name="TileSetDurationButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Set duration</value></data>
+  <data name="TileSetDurationButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Set duration</value></data>
+  <data name="DurationNumberBox.Header" xml:space="preserve"><value>Duration (ms), 0 = default</value></data>
+
+  <!-- Audio strip -->
+  <data name="AudioStripHeaderText.Text" xml:space="preserve"><value>Audio</value></data>
+  <data name="EmptyAudioStateText.Text" xml:space="preserve"><value>No audio track yet</value></data>
+  <data name="AddAudioButton.Content" xml:space="preserve"><value>Add audio&#8230;</value></data>
+  <data name="AddAudioButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Add audio track</value></data>
+  <data name="RemoveAudioTrackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Remove track</value></data>
+  <data name="RemoveAudioTrackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Remove track</value></data>
+
+  <!-- Runtime bar -->
+  <data name="AudioMatchLabel.Text" xml:space="preserve"><value>If lengths differ</value></data>
+  <data name="AudioMatchLoopItem.Content" xml:space="preserve"><value>Loop audio</value></data>
+  <data name="AudioMatchTrimItem.Content" xml:space="preserve"><value>Trim audio</value></data>
+  <data name="AudioMatchFitSlidesItem.Content" xml:space="preserve"><value>Fit slides to audio</value></data>
+
+  <!-- InfoBars -->
+  <data name="SkippedFilesInfoBar.Title" xml:space="preserve"><value>Some items were skipped</value></data>
+
+  <!-- Preview overlay -->
+  <data name="PreviewCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Close preview</value></data>
+  <data name="PreviewCloseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Close preview</value></data>
+  <data name="PreviewRotateButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Rotate right</value></data>
+  <data name="PreviewRotateButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Rotate right</value></data>
+  <data name="PreviewIndicatorFormat" xml:space="preserve">
+    <value>{0} of {1}</value>
+    <comment>{0} = current slide number, {1} = total slide count, e.g. "3 of 12"</comment>
+  </data>
+
+  <!-- Window title (code-behind) -->
+  <data name="WindowTitle" xml:space="preserve"><value>ClickTo: Slideshow</value></data>
+
+  <!-- Converters -->
+  <data name="SlideCountSingular" xml:space="preserve"><value>1 slide</value></data>
+  <data name="SlideCountPluralFormat" xml:space="preserve">
+    <value>{0} slides</value>
+    <comment>{0} = slide count, always 0 or 2+ (the "1 slide" case uses SlideCountSingular instead)</comment>
+  </data>
+
+  <!-- ViewModel-composed messages -->
+  <data name="SkippedFilesFormat" xml:space="preserve">
+    <value>{0} item(s) skipped: {1}</value>
+    <comment>{0} = count, {1} = comma-separated file names</comment>
+  </data>
+  <data name="HeifCodecMissingMessage" xml:space="preserve"><value>This HEIC photo needs two components from the Microsoft Store to open: "HEIF Image Extensions" and a separate HEVC decoder ("HEVC Video Extensions", or the free "HEVC Video Extensions from Device Manufacturer" if your PC's maker preinstalled it). Install both, then reload this file.</value></data>
+  <data name="WebpCodecMissingMessage" xml:space="preserve"><value>This WEBP photo needs the "Webp Image Extensions" app from the Microsoft Store to open. Install it, then reload this file.</value></data>
+  <data name="CodecMissingLinkButton.Content" xml:space="preserve"><value>Open Microsoft Store</value></data>
+
+  <!-- Unhandled-exception fallback (App.xaml.cs) -->
+  <data name="UnexpectedErrorMessage" xml:space="preserve"><value>Something unexpected happened. Details were saved to a local log.</value></data>
+</root>

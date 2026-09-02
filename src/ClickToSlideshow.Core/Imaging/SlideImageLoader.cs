@@ -53,7 +53,7 @@ public static class SlideImageLoader
         _ => 0,
     };
 
-    private static async Task<BitmapDecoder> OpenDecoderAsync(string path)
+    internal static async Task<BitmapDecoder> OpenDecoderAsync(string path)
     {
         StorageFile file = await StorageFile.GetFileFromPathAsync(path);
         using IRandomAccessStream stream = await file.OpenReadAsync();

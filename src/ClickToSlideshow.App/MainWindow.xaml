@@ -1,0 +1,577 @@
+<Window
+    x:Class="ClickToSlideshow.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:ClickToSlideshow.App.ViewModels"
+    xmlns:converters="using:ClickToSlideshow.App.Converters">
+
+    <Grid x:Name="RootGrid" Background="{ThemeResource AppCanvasBackgroundBrush}">
+        <Grid.Resources>
+            <converters:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
+            <converters:SlideCountConverter x:Key="SlideCount"/>
+            <converters:DurationBadgeConverter x:Key="DurationBadge"/>
+            <converters:TransitionGlyphConverter x:Key="TransitionGlyph"/>
+
+            <!-- Defined here rather than in GridView.Resources: a StaticResource only resolves
+                 against its element's ancestor chain, and the preview overlay's buttons are
+                 siblings of the GridView, not descendants of it — a GridView-scoped style is
+                 invisible to them. -->
+            <Style x:Key="IconButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="6,4"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                                <ContentPresenter
+                                    Content="{TemplateBinding Content}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Grid.Resources>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Toolbar -->
+            <Grid Grid.Row="0" Padding="12,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <TextBlock x:Uid="ZoomLabel" VerticalAlignment="Center"/>
+                    <Slider x:Name="ZoomSlider" Minimum="120" Maximum="400" Value="200" Width="200"/>
+                    <Button
+                        x:Uid="UndoButton"
+                        Click="UndoButton_Click"
+                        Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
+                        BorderBrush="{ThemeResource AppToolbarButtonBorderBrush}"/>
+                    <SplitButton
+                        x:Uid="SortButton"
+                        Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
+                        BorderBrush="{ThemeResource AppToolbarButtonBorderBrush}">
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="Bottom">
+                                <MenuFlyoutItem x:Uid="SortByNameItem" Click="SortByName_Click"/>
+                                <MenuFlyoutItem x:Uid="SortByDateTakenItem" Click="SortByDateTaken_Click"/>
+                                <MenuFlyoutItem x:Uid="SortByDateModifiedItem" Click="SortByDateModified_Click"/>
+                                <MenuFlyoutSeparator/>
+                                <MenuFlyoutItem x:Uid="ReverseOrderItem" Click="ReverseOrder_Click"/>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                </StackPanel>
+
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{Binding Slides.Count, Converter={StaticResource SlideCount}}"/>
+            </Grid>
+
+            <!-- Hand-rolled instead of Expander — see Img2PDF.App's MainWindow.xaml for the
+                 original ExpanderHeaderBackground/ExpanderContentBackground theme-key rationale;
+                 ported unchanged since it's the same WindowsAppSDK version. -->
+            <StackPanel Grid.Row="1" Margin="12,0,12,8">
+                <Button
+                    x:Name="OptionsHeaderButton"
+                    Click="OptionsHeaderButton_Click"
+                    Background="{ThemeResource AppPanelBackgroundBrush}"
+                    BorderBrush="{ThemeResource AppPanelBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4,4,0,0"
+                    Padding="12,10"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Uid="OptionsHeaderText" VerticalAlignment="Center"/>
+                        <FontIcon x:Name="OptionsHeaderChevron" Grid.Column="1" Glyph="&#xE70D;" FontSize="12" VerticalAlignment="Center"/>
+                    </Grid>
+                </Button>
+                <Border
+                    x:Name="OptionsBody"
+                    Background="{ThemeResource AppPanelBackgroundBrush}"
+                    BorderBrush="{ThemeResource AppPanelBorderBrush}"
+                    BorderThickness="1,0,1,1"
+                    CornerRadius="0,0,4,4"
+                    Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="16" Padding="8">
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Uid="DefaultDurationLabel"/>
+                            <NumberBox
+                                x:Name="DefaultSlideMsNumberBox"
+                                Value="{x:Bind ViewModel.DefaultSlideMs, Mode=OneWay}"
+                                ValueChanged="DefaultSlideMsNumberBox_ValueChanged"
+                                Minimum="100"
+                                SpinButtonPlacementMode="Inline"
+                                Width="140"/>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Uid="TransitionKindLabel"/>
+                            <ComboBox x:Name="TransitionKindCombo" SelectedIndex="0" SelectionChanged="TransitionKindCombo_SelectionChanged">
+                                <ComboBoxItem x:Uid="TransitionCrossfadeItem" Tag="Crossfade"/>
+                                <ComboBoxItem x:Uid="TransitionCutItem" Tag="Cut"/>
+                                <ComboBoxItem x:Uid="TransitionFadeThroughBlackItem" Tag="FadeThroughBlack"/>
+                                <ComboBoxItem x:Uid="TransitionPushLeftItem" Tag="PushLeft"/>
+                                <ComboBoxItem x:Uid="TransitionPushRightItem" Tag="PushRight"/>
+                                <ComboBoxItem x:Uid="TransitionPushUpItem" Tag="PushUp"/>
+                                <ComboBoxItem x:Uid="TransitionPushDownItem" Tag="PushDown"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Uid="TransitionDurationLabel"/>
+                            <NumberBox
+                                x:Name="TransitionMsNumberBox"
+                                Value="{x:Bind ViewModel.TransitionMs, Mode=OneWay}"
+                                ValueChanged="TransitionMsNumberBox_ValueChanged"
+                                Minimum="0"
+                                SpinButtonPlacementMode="Inline"
+                                Width="140"/>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Uid="ResolutionLabel"/>
+                            <ComboBox x:Name="ResolutionCombo" SelectedIndex="0" SelectionChanged="ResolutionCombo_SelectionChanged">
+                                <ComboBoxItem x:Uid="Resolution1080pItem" Tag="HD1080p"/>
+                                <ComboBoxItem x:Uid="Resolution2160pItem" Tag="UHD2160p"/>
+                                <ComboBoxItem x:Uid="ResolutionOriginalItem" Tag="Original"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Uid="FitModeLabel"/>
+                            <ComboBox x:Name="FitModeCombo" SelectedIndex="0" SelectionChanged="FitModeCombo_SelectionChanged">
+                                <ComboBoxItem x:Uid="FitModeFitItem" Tag="Fit"/>
+                                <ComboBoxItem x:Uid="FitModeFillItem" Tag="Fill"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Uid="BackgroundColorLabel"/>
+                            <ColorPicker
+                                ColorSpectrumShape="Ring"
+                                IsMoreButtonVisible="False"
+                                IsColorSliderVisible="False"
+                                IsColorChannelTextInputVisible="False"
+                                IsHexInputVisible="False"
+                                IsAlphaEnabled="False"
+                                Color="{x:Bind ViewModel.BackgroundColor, Mode=TwoWay}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Empty state -->
+            <StackPanel
+                x:Name="EmptyStatePanel"
+                Grid.Row="2"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="12"
+                Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}">
+                <FontIcon Glyph="&#xE8B9;" FontSize="48" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
+                <TextBlock x:Uid="EmptyStateText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
+                <Button
+                    x:Uid="ChooseFolderButton"
+                    Click="ChooseFolderButton_Click"
+                    Style="{StaticResource AccentButtonStyle}"
+                    HorizontalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- Slide grid -->
+            <GridView
+                x:Name="SlidesGridView"
+                Grid.Row="2"
+                ItemsSource="{x:Bind ViewModel.Slides}"
+                CanReorderItems="True"
+                AllowDrop="True"
+                CanDragItems="True"
+                SelectionMode="Extended"
+                IsItemClickEnabled="False"
+                Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
+                SelectionChanged="SlidesGridView_SelectionChanged"
+                KeyDown="SlidesGridView_KeyDown">
+                <GridView.Resources>
+                    <!-- GridViewItem's default template paints PointerOver/Pressed/Selected chrome
+                         above the item's own content, washing out the always-visible corner
+                         buttons on hover — replaced with a plain ContentPresenter (no built-in
+                         hover/pressed/selection visuals). Selection highlight is drawn manually in
+                         the DataTemplate below via SlideItem.IsSelected, since a container-level
+                         VisualState can't reach into the ContentPresenter's own templated content.
+                         The FocusStates group restores the keyboard focus rect the container
+                         template swap also removed. -->
+                    <Style x:Key="TileContainerStyle" TargetType="GridViewItem">
+                        <Setter Property="Margin" Value="0"/>
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="GridViewItem">
+                                    <Grid>
+                                        <ContentPresenter
+                                            Content="{TemplateBinding Content}"
+                                            ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                                        <Border
+                                            x:Name="FocusVisual"
+                                            BorderBrush="{ThemeResource SystemControlFocusVisualPrimaryBrush}"
+                                            BorderThickness="2"
+                                            CornerRadius="4"
+                                            IsHitTestVisible="False"
+                                            Opacity="0"/>
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="FocusStates">
+                                                <VisualState x:Name="Focused">
+                                                    <VisualState.Setters>
+                                                        <Setter Target="FocusVisual.Opacity" Value="1"/>
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                                <VisualState x:Name="Unfocused"/>
+                                                <VisualState x:Name="PointerFocused"/>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                    </Grid>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </GridView.Resources>
+                <GridView.ItemContainerStyle>
+                    <StaticResource ResourceKey="TileContainerStyle"/>
+                </GridView.ItemContainerStyle>
+                <GridView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SlideItem">
+                        <Grid
+                            Tag="{x:Bind}"
+                            Width="{Binding ElementName=ZoomSlider, Path=Value}"
+                            Height="{Binding ElementName=ZoomSlider, Path=Value}"
+                            Margin="4"
+                            DoubleTapped="Tile_DoubleTapped"
+                            PointerEntered="Tile_PointerEntered"
+                            PointerExited="Tile_PointerExited">
+
+                            <Border
+                                Background="{ThemeResource AppTileBackgroundBrush}"
+                                BorderBrush="{ThemeResource AppTileBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <Grid Grid.Row="0">
+                                        <Border BorderBrush="{ThemeResource AppThumbnailEdgeBrush}" BorderThickness="1">
+                                            <Image
+                                                Source="{x:Bind ThumbnailSource, Mode=OneWay}"
+                                                Stretch="Uniform"
+                                                RenderTransformOrigin="0.5,0.5">
+                                                <Image.RenderTransform>
+                                                    <RotateTransform Angle="{x:Bind RotationDegrees, Mode=OneWay}"/>
+                                                </Image.RenderTransform>
+                                            </Image>
+                                        </Border>
+
+                                        <!-- Plain text, not ProgressRing: ProgressRing.IsActive crashed
+                                             natively inside a virtualized GridView item template in
+                                             the sibling Img2PDF app — same WindowsAppSDK version. -->
+                                        <TextBlock
+                                            x:Uid="LoadingText"
+                                            Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                                        <Button
+                                            Style="{StaticResource IconButtonStyle}"
+                                            Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}"
+                                            ToolTipService.ToolTip="{Binding ErrorDetail}"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <StackPanel Spacing="4">
+                                                <FontIcon Glyph="&#xE783;" FontSize="24"
+                                                          Foreground="{ThemeResource SystemFillColorCriticalBrush}"/>
+                                                <TextBlock x:Uid="CantLoadText" FontSize="11" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                            <Button.Flyout>
+                                                <Flyout>
+                                                    <StackPanel Spacing="8" MaxWidth="260">
+                                                        <TextBlock Text="{Binding ErrorDetail}" TextWrapping="Wrap"/>
+                                                        <HyperlinkButton
+                                                            x:Uid="CodecMissingLinkButton"
+                                                            NavigateUri="{Binding ErrorStoreLinkUri}"
+                                                            Visibility="{Binding ErrorStoreLinkUri, Converter={StaticResource BoolToVisibility}}"/>
+                                                    </StackPanel>
+                                                </Flyout>
+                                            </Button.Flyout>
+                                        </Button>
+
+                                        <!-- Slide number, plus the leading-edge transition glyph (spec §4.3)
+                                             alongside it when this slide overrides the project's default
+                                             transition — combined into one top-left badge rather than two
+                                             stacked ones, since the bottom-left corner is already fully
+                                             owned by Grid.Row="1"'s filename pill below. -->
+                                        <StackPanel
+                                            Orientation="Horizontal" Spacing="4"
+                                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                                            <Border
+                                                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                                CornerRadius="10" Padding="8,2">
+                                                <TextBlock Text="{x:Bind SlideNumber, Mode=OneWay}"
+                                                           Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontSize="12"/>
+                                            </Border>
+                                            <Border
+                                                Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+                                                CornerRadius="10" Padding="6,2"
+                                                Visibility="{Binding TransitionIn, Converter={StaticResource BoolToVisibility}}">
+                                                <TextBlock
+                                                    Text="{Binding TransitionIn, Converter={StaticResource TransitionGlyph}}"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12"/>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <!-- Duration badge (spec §4.3) -->
+                                        <Border
+                                            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+                                            CornerRadius="10" Padding="6,2" Margin="6"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top"
+                                            Visibility="{Binding DurationMs, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock
+                                                Text="{Binding DurationMs, Converter={StaticResource DurationBadge}}"
+                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12"/>
+                                        </Border>
+                                    </Grid>
+
+                                    <Grid Grid.Row="1" Padding="4,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border
+                                            Grid.Column="0"
+                                            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+                                            CornerRadius="4" Padding="6,2" Margin="0,0,4,0">
+                                            <TextBlock
+                                                Text="{x:Bind FileName}"
+                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                FontSize="11"
+                                                TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                                        </Border>
+
+                                        <!-- One pill, not four separate chips — see Img2PDF.App's
+                                             MainWindow.xaml for the rationale; ported unchanged.
+                                             Tile_PointerEntered/Exited raise this pill's Opacity on
+                                             hover rather than toggling Visibility. -->
+                                        <Border
+                                            x:Name="ChromePill"
+                                            Grid.Column="1"
+                                            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+                                            CornerRadius="12"
+                                            Padding="2"
+                                            Opacity="0.55">
+                                            <StackPanel Orientation="Horizontal" Spacing="0">
+                                                <Button x:Uid="PreviewSlideButton" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="PreviewButton_Click">
+                                                    <FontIcon Glyph="&#xE71E;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                                </Button>
+                                                <Button x:Uid="TileRotateButton" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="RotateButton_Click">
+                                                    <FontIcon Glyph="&#xE7AD;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                                </Button>
+                                                <Button x:Uid="TileSetDurationButton" Style="{StaticResource IconButtonStyle}">
+                                                    <FontIcon Glyph="&#xE916;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                                    <Button.Flyout>
+                                                        <Flyout>
+                                                            <NumberBox
+                                                                x:Uid="DurationNumberBox"
+                                                                Tag="{x:Bind}"
+                                                                Minimum="0"
+                                                                SpinButtonPlacementMode="Inline"
+                                                                Value="{x:Bind DurationMsOrZero, Mode=OneWay}"
+                                                                ValueChanged="DurationNumberBox_ValueChanged"
+                                                                Width="180"/>
+                                                        </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                                <Button x:Uid="TileRemoveButton" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="RemoveButton_Click">
+                                                    <FontIcon Glyph="&#xE711;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <!-- Selection highlight: SlideItem.IsSelected mirrors GridView.SelectedItems
+                                 (kept authoritative) via MainWindow's SelectionChanged handler. -->
+                            <Border
+                                Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}"
+                                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                Opacity="0.12"
+                                CornerRadius="4"
+                                IsHitTestVisible="False"/>
+                            <Border
+                                Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}"
+                                BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                                BorderThickness="2"
+                                CornerRadius="4"
+                                IsHitTestVisible="False"/>
+                        </Grid>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+            </GridView>
+
+            <!-- Audio strip (spec §4.3) -->
+            <Grid Grid.Row="3" Margin="12,8,12,8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock x:Uid="AudioStripHeaderText" Grid.Row="0" Grid.Column="0" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <Button x:Uid="AddAudioButton" Grid.Row="0" Grid.Column="1" Click="AddAudioButton_Click"/>
+
+                <ListView
+                    x:Name="AudioTracksListView"
+                    Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                    ItemsSource="{x:Bind ViewModel.AudioTracks}"
+                    SelectionMode="None"
+                    CanReorderItems="True"
+                    AllowDrop="True"
+                    MaxHeight="160"
+                    Visibility="{Binding ShowEmptyAudioState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AudioTrackItem">
+                            <Grid Padding="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE8D6;" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{x:Bind FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="2" Text="{x:Bind FormattedDuration}" Margin="8,0" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <Button Grid.Column="3" x:Uid="RemoveAudioTrackButton" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="RemoveAudioTrackButton_Click">
+                                    <FontIcon Glyph="&#xE711;" FontSize="14"/>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <TextBlock
+                    x:Uid="EmptyAudioStateText"
+                    Grid.Row="1" Grid.Column="0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Visibility="{Binding ShowEmptyAudioState, Converter={StaticResource BoolToVisibility}}"/>
+            </Grid>
+
+            <!-- Runtime bar (spec §4.3) — the show's runtime and the audio's length as two
+                 proportional bars on a shared axis, so the consequence of the AudioMatch choice
+                 beside it is visible rather than described. Bar widths and the summary text are
+                 pre-computed on MainViewModel (see its RecomputeRuntime) rather than derived here
+                 via x:Bind function/converter bindings, which are unreliable with this file's
+                 Window (not FrameworkElement) code-behind root. -->
+            <Grid Grid.Row="4" Margin="12,0,12,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                    <Grid HorizontalAlignment="Left">
+                        <Rectangle Height="8" Width="400" RadiusX="4" RadiusY="4" Fill="{ThemeResource AppControlBorderBrush}"/>
+                        <Rectangle Height="8" Width="{Binding RuntimeBarWidth}" RadiusX="4" RadiusY="4" Fill="{ThemeResource AccentFillColorDefaultBrush}" HorizontalAlignment="Left"/>
+                    </Grid>
+                    <Grid HorizontalAlignment="Left">
+                        <Rectangle Height="8" Width="400" RadiusX="4" RadiusY="4" Fill="{ThemeResource AppControlBorderBrush}"/>
+                        <Rectangle Height="8" Width="{Binding AudioBarWidth}" RadiusX="4" RadiusY="4" Fill="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Left"/>
+                    </Grid>
+                    <TextBlock Text="{Binding RuntimeSummaryText}" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="4" Margin="16,0,0,0">
+                    <TextBlock x:Uid="AudioMatchLabel" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <ComboBox x:Name="AudioMatchCombo" SelectedIndex="0" SelectionChanged="AudioMatchCombo_SelectionChanged">
+                        <ComboBoxItem x:Uid="AudioMatchLoopItem" Tag="Loop"/>
+                        <ComboBoxItem x:Uid="AudioMatchTrimItem" Tag="Trim"/>
+                        <ComboBoxItem x:Uid="AudioMatchFitSlidesItem" Tag="FitSlides"/>
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- Floating, not row-based: an Auto row here would shift the grid content when the bar
+             opens/an error appears, and the user is looking at the grid when that happens. -->
+        <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="12,8" Spacing="8">
+            <InfoBar
+                x:Name="SkippedFilesInfoBar"
+                x:Uid="SkippedFilesInfoBar"
+                Severity="Warning"
+                Message="{x:Bind ViewModel.SkippedFilesMessage, Mode=OneWay}"
+                IsOpen="{x:Bind ViewModel.HasSkippedFiles, Mode=OneWay}"
+                IsClosable="True"/>
+        </StackPanel>
+
+        <!-- Classic {Binding}, not x:Bind: x:Bind + Converter fails to compile when the
+             code-behind root is a Window (not FrameworkElement) — WinUI-desktop limitation,
+             confirmed in the sibling Img2PDF app. -->
+        <TextBlock
+            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+            Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Visibility="{Binding ErrorMessage, Converter={StaticResource BoolToVisibility}}"
+            Margin="12,8"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"/>
+
+        <Grid
+            x:Name="PreviewOverlay"
+            Background="#CC000000"
+            Visibility="Collapsed"
+            Tapped="PreviewOverlay_Tapped">
+            <Image x:Name="PreviewImage" Stretch="Uniform" Margin="40" RenderTransformOrigin="0.5,0.5">
+                <Image.RenderTransform>
+                    <RotateTransform x:Name="PreviewImageRotation"/>
+                </Image.RenderTransform>
+            </Image>
+
+            <Button
+                x:Uid="PreviewCloseButton"
+                Style="{StaticResource IconButtonStyle}"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
+                Click="PreviewCloseButton_Click"
+                Tapped="StopTappedPropagation">
+                <FontIcon Glyph="&#xE711;" FontSize="18" Foreground="White"/>
+            </Button>
+
+            <Button
+                x:Uid="PreviewRotateButton"
+                Style="{StaticResource IconButtonStyle}"
+                HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24"
+                Click="PreviewRotateButton_Click"
+                Tapped="StopTappedPropagation">
+                <FontIcon Glyph="&#xE7AD;" FontSize="18" Foreground="White"/>
+            </Button>
+
+            <TextBlock
+                x:Name="PreviewIndicatorText"
+                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"
+                Foreground="White" FontSize="14"/>
+        </Grid>
+    </Grid>
+</Window>
