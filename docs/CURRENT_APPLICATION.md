@@ -1,21 +1,23 @@
 # Current Application
 
 ## Overview
-M1 (core render engine, `ClickToSlideshow.Cli`) and M2 (WinUI 3 editor shell,
-`ClickToSlideshow.App`) are both built and verified — see `docs/clickto-slideshow-spec.md` and
-`docs/clickto-slideshow-decisions.md` for the full design. M3 (fullscreen playback) has not
-started; M2 deliberately ships with no Play/Save UI (see Known Issues).
+M1 (core render engine, `ClickToSlideshow.Cli`), M2 (WinUI 3 editor shell,
+`ClickToSlideshow.App`), and M3 (fullscreen playback, same `.App` project) are all built and
+verified — see `docs/clickto-slideshow-spec.md` and `docs/clickto-slideshow-decisions.md` for
+the full design. M4 (save flows: MP4/PPTX/JSON) has not started; `MainViewModel` still has no
+`SaveAsync`.
 
 ## Architecture
 Three of five planned projects exist: `ClickToSlideshow.Core` (timeline model, frame composer,
-transitions, MP4 renderer, audio muxer), `ClickToSlideshow.Cli` (headless render, no UI), and
-`ClickToSlideshow.App` (WinUI 3 editor shell — slide grid, audio strip, runtime bar, options
-expander), plus `ClickToSlideshow.Core.Tests` and `ClickToSlideshow.App.Tests` (xunit).
+transitions, MP4 renderer, audio muxer, live-playback support), `ClickToSlideshow.Cli`
+(headless render, no UI), and `ClickToSlideshow.App` (WinUI 3 editor shell + fullscreen player),
+plus `ClickToSlideshow.Core.Tests` and `ClickToSlideshow.App.Tests` (xunit).
 `.ShellExtension`/`.Package` are not started — see the spec §3 and CLAUDE.md's Build section for
 the full planned layout. `.App` is ported from `Img2PDF.App`'s `MainWindow`/`MainViewModel`
 (CommunityToolkit.Mvvm, unpackaged `WindowsPackageType=None`, same `WindowsAppSDKSelfContained=false`
 pairing as `.Cli`/M0), with Slide/AudioTrack-specific pieces (duration badges, transition
-glyphs, the audio strip, the runtime bar) added on top.
+glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`PlayerViewModel`
+(M3) as a second window — the one sanctioned exception to "no second window" (spec §2/§4.7).
 
 ## Key Files
 - `src/ClickToSlideshow.Core/Rendering/FrameComposer.cs` — pure per-frame render function
@@ -31,7 +33,16 @@ glyphs, the audio strip, the runtime bar) added on top.
 - `src/ClickToSlideshow.Core/Video/Mp4VideoRenderer.cs` — Win2D → `MediaStreamSource` →
   `MediaTranscoder`, the M0-proven pipeline promoted to production code.
 - `src/ClickToSlideshow.Core/Audio/MediaCompositionAudioMuxer.cs` — second-pass audio mux
-  (Loop/Trim/FitSlides per spec §4.2); fade-out over the final 2s is not implemented yet.
+  (Loop/Trim/FitSlides per spec §4.2); fade-out over the final 2s is not implemented yet
+  (M3's live player implements this fade itself, independently — see below).
+- `src/ClickToSlideshow.Core/SlideshowRenderer.cs` — `EffectiveProject(project)`: always returns
+  an independent clone (FitSlides-scaled if applicable), shared by the MP4 exporter and the
+  player so both compute `AudioMatch` identically and neither can be corrupted by a still-open
+  editor mutating its live `SlideshowProject` mid-render/mid-playback.
+- `src/ClickToSlideshow.Core/Playback/AudioSequencer.cs` — pure function (M3): given
+  `AudioMatch` and which track just ended, decides the next track index to play or `null`
+  (stop/silence). Live-triggered mirror of the muxer's Loop/Trim sequencing, independently
+  testable without a `MediaPlayer`.
 - `src/ClickToSlideshow.Cli/Program.cs` — CLI entry point (`--list`/`--audio`/`--output`/etc.).
 - `src/ClickToSlideshow.App/ViewModels/MainViewModel.cs` — grid/audio-strip state: load (folder
   path or `--list`/`--skipped`), sort, drag-reorder, rotate, remove, undo (20-deep), audio-track
@@ -45,6 +56,22 @@ glyphs, the audio strip, the runtime bar) added on top.
 - `src/ClickToSlideshow.App/App.xaml.cs` — unpackaged launch: `--list`/`--skipped` (the future
   M6 shell-extension contract) or a positional folder path (this milestone's actual dev-launch
   path, since no shell extension exists yet).
+- `src/ClickToSlideshow.App/ViewModels/PlayerViewModel.cs` (M3) — owns the fullscreen player's
+  wall clock (a manually seekable, pausable `Stopwatch` — deliberately not driven off
+  `MediaPlayer.PlaybackSession.Position`, since audio must track the frame clock per spec §4.7,
+  not the reverse), the non-blocking decode-ahead bitmap cache (mirrors
+  `Mp4VideoRenderer`'s current-and-next-only rule), and the `MediaPlayer`/`AudioSequencer`
+  wiring for multi-track Loop/Trim playback plus the live fade-out.
+- `src/ClickToSlideshow.App/PlayerWindow.xaml(.cs)` (M3) — the fullscreen player window.
+  **Not** built on Win2D's own `CanvasAnimatedControl`/`CanvasControl` XAML controls — confirmed
+  by trying, not assumed, that `Microsoft.Graphics.Canvas.UI.Xaml` types are unusable in this
+  unpackaged WinUI3 app with the pinned Win2D 1.2.0 package (the type names exist in the
+  package's WinRT metadata, but neither the XAML nor C# compiler can resolve them outside UWP).
+  Renders instead into an offscreen `CanvasRenderTarget` (the same surface type
+  `Mp4VideoRenderer` already uses) and presents each frame as a `WriteableBitmap` on a plain
+  `Image`, driven by a `DispatcherTimer` throttled to the spec's 30fps target rather than
+  uncapped `CompositionTarget.Rendering` — see Known Issues for the unverified performance
+  caveat this carries.
 
 ## External Dependencies
 `Microsoft.Graphics.Win2D` 1.2.0 (frame compositing), `Microsoft.WindowsAppSDK` 2.3.1 (pinned —
@@ -105,3 +132,37 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     rotate/remove/undo buttons, the sort menu, options-expander writes (`NumberBox`/`ComboBox`/
     `ColorPicker`), keyboard shortcuts, and the preview overlay were code-reviewed against the
     proven `Img2PDF.App` pattern but not exercised by hand.
+- **M3 (fullscreen playback) built and verified (2026-09-02).** Unlike M2, this one *was*
+  interactively exercised — launch, fullscreen, real frame rendering with correct `FitMode`
+  letterboxing, wall-clock slide progression, Space (play/pause, including the chrome
+  play/pause icon updating), the 3s chrome auto-hide and its reappearance on input, ←
+  (previous-slide, including correct clamping at the first slide), and Esc (clean close —
+  confirmed no leftover `MediaPlayer`/window after exit) were each confirmed against the
+  actual running window, not just `dotnet build`/`dotnet test` passing.
+  - **`CanvasAnimatedControl`/`CanvasControl` don't work here — see the `PlayerWindow.xaml(.cs)`
+    Key Files entry above.** This was discovered empirically mid-implementation (the plan's
+    original design assumed one of the two would work), not anticipated in advance. The
+    fallback (offscreen `CanvasRenderTarget` → `WriteableBitmap`) works and was verified
+    end-to-end, but its per-frame `GetPixelBytes()` CPU↔GPU readback cost has **not** been
+    measured against the spec §5 "sustained 30fps at 1080p" target — verification here used an
+    800×600 test image, well below that bar. If it proves too slow at real resolutions, the
+    documented next step is a `CanvasSwapChain` bound to a native `SwapChainPanel` instead.
+  - **Two real bugs were caught only by running the app, not by `dotnet build`/`dotnet test`**
+    (both now fixed): (1) `PlayerWindow` originally called `AppWindow.SetPresenter(FullScreen)`
+    in its constructor *before* the window had ever been shown, leaving it fullscreen-configured
+    but genuinely invisible — fixed by calling `Activate()` first. (2)
+    `DisplayArea.FindAll().FirstOrDefault(d => !d.IsPrimary)` throws `InvalidCastException` from
+    deep inside the CsWinRT-generated `IEnumerable<DisplayArea>` projection (confirmed via a live
+    crash log, not guessed) — exactly the category of CsWinRT issue the M0 spike's own notes
+    flagged as a risk. Fixed by replacing the LINQ call with a plain indexed loop (indexer/Count
+    access on the same WinRT list work fine; only its `IEnumerable<T>` projection is broken).
+    Both bugs were silent: the app's global `UnhandledException` handler (by design, to protect
+    an in-progress editing session — see `App.xaml.cs`) caught and logged them without crashing,
+    so the player window simply failed to work correctly with no visible error dialog.
+  - **Known, deliberately out-of-scope for this pass** (confirmed with the user before
+    implementation): the hover scrub bar is display-only, no click/drag-to-seek. ←/→ move the
+    video clock but do not reseek a multi-track `MediaPlayer`'s own position — audio keeps
+    playing from wherever it already was. F (fullscreen toggle) and → (next-slide) were
+    code-reviewed and share code paths already exercised (the same `SetPresenter` call; the same
+    `SeekToSlide` as ←) but weren't independently screenshot-confirmed this pass. Multi-monitor
+    default-to-non-primary logic is code-reviewed only — this dev machine has a single display.

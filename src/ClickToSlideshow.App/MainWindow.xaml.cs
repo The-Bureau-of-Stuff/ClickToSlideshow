@@ -128,6 +128,18 @@ public sealed partial class MainWindow : Window
 
     private void UndoButton_Click(object sender, RoutedEventArgs e) => ViewModel.Undo();
 
+    private void PlayButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Slides.Count == 0)
+        {
+            return;
+        }
+
+        // PlayerWindow activates itself during construction (needs to be shown before it can
+        // switch to a fullscreen presenter) — nothing further to do here.
+        _ = new PlayerWindow(ViewModel.CreatePlaybackSnapshot());
+    }
+
     private bool _optionsExpanded;
 
     private void OptionsHeaderButton_Click(object sender, RoutedEventArgs e)

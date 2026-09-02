@@ -1,0 +1,264 @@
+using System.Diagnostics;
+using ClickToSlideshow.App.Diagnostics;
+using ClickToSlideshow.Core.Imaging;
+using ClickToSlideshow.Core.Model;
+using ClickToSlideshow.Core.Playback;
+using ClickToSlideshow.Core.Rendering;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Graphics.Canvas;
+using Microsoft.UI.Dispatching;
+using Windows.Foundation;
+using Windows.Media.Core;
+using Windows.Media.Playback;
+
+namespace ClickToSlideshow.App.ViewModels;
+
+/// <summary>
+/// Drives the fullscreen player (M3). Renders through the same <see cref="FrameComposer"/> the
+/// MP4 exporter uses (spec §4.5) — this class supplies the wall clock and the decoded-bitmap
+/// cache, exactly as <see cref="Core.Video.Mp4VideoRenderer"/> does for export, adapted to be
+/// interactive/non-blocking instead of a fire-and-forget forward pass. Owns a
+/// <see cref="MediaPlayer"/> for audio, kept in sync <b>with</b> the wall clock (spec §4.7: "in
+/// sync with the frame clock") rather than the other way around — the wall clock is the single
+/// source of truth for the video position, audio just starts/stops/fades alongside it.
+/// </summary>
+public sealed partial class PlayerViewModel : ObservableObject
+{
+    private static readonly TimeSpan FadeOutDuration = TimeSpan.FromSeconds(2);
+
+    private readonly SlideshowProject _project;
+    private readonly DispatcherQueue _dispatcherQueue;
+    private readonly Dictionary<int, Task<CanvasBitmap>> _bitmapTasks = new();
+    private readonly HashSet<int> _loggedDecodeFailures = new();
+    private readonly MediaPlayer? _audioPlayer;
+    private int _currentAudioTrackIndex;
+
+    // A manually seekable, pausable stopwatch: _basePosition holds all accumulated time up to
+    // the last play/pause/seek transition, _playStopwatch only measures time since the most
+    // recent resume. This is the single source of truth for "now" (spec §4.7's "wall clock") —
+    // see CurrentPosition. Deliberately not driven off MediaPlayer.PlaybackSession.Position: audio
+    // must track the frame clock, not the reverse, and NextSlide/PreviousSlide only need to move
+    // this clock, not reseek audio (see the Known gaps note on those methods).
+    private readonly Stopwatch _playStopwatch = new();
+    private TimeSpan _basePosition = TimeSpan.Zero;
+    private bool _endedFired;
+
+    public PlayerViewModel(SlideshowProject project, DispatcherQueue dispatcherQueue)
+    {
+        _project = project;
+        _dispatcherQueue = dispatcherQueue;
+
+        if (_project.AudioTracks.Count > 0)
+        {
+            _audioPlayer = new MediaPlayer();
+            _audioPlayer.MediaEnded += OnAudioTrackEnded;
+            _audioPlayer.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[0].SourcePath));
+        }
+    }
+
+    /// <summary>Raised (on the UI thread) when playback reaches the end of the show on its own —
+    /// the window uses this to reveal its chrome rather than leaving the user stuck looking at a
+    /// frozen, hidden-chrome screen.</summary>
+    public event EventHandler? Ended;
+
+    [ObservableProperty]
+    private bool _isPlaying;
+
+    // Display-only progress (spec's scope decision: no click/drag-to-seek this milestone) — 0..1,
+    // updated once per render tick from RenderFrame. The view stays a plain {Binding} consumer of
+    // this already-computed value, same principle MainViewModel's runtime bar follows.
+    [ObservableProperty]
+    private double _progress;
+
+    partial void OnIsPlayingChanged(bool value)
+    {
+        if (value)
+        {
+            _endedFired = false;
+            _playStopwatch.Restart();
+            _audioPlayer?.Play();
+        }
+        else
+        {
+            _basePosition += _playStopwatch.Elapsed;
+            _playStopwatch.Reset();
+            _audioPlayer?.Pause();
+        }
+    }
+
+    public void TogglePlayPause() => IsPlaying = !IsPlaying;
+
+    // ←/→ (spec §4.7) step to the adjacent slide's start. Deliberately doesn't touch _audioPlayer
+    // — reseeking a possibly-multi-track playlist to an arbitrary mid-show point is real scope
+    // (which track, what offset into it) this milestone doesn't need; audio just keeps playing
+    // from wherever it already is. Flagged plainly rather than left to be discovered.
+    public void NextSlide() => SeekToSlide(SlideTimeline.Locate(_project, CurrentPosition()).SlideIndex + 1);
+
+    public void PreviousSlide() => SeekToSlide(SlideTimeline.Locate(_project, CurrentPosition()).SlideIndex - 1);
+
+    private void SeekToSlide(int targetIndex)
+    {
+        int clamped = Math.Clamp(targetIndex, 0, _project.Slides.Count - 1);
+        _basePosition = SlideTimeline.StartTime(_project, clamped);
+        if (IsPlaying)
+        {
+            _playStopwatch.Restart();
+        }
+    }
+
+    private TimeSpan CurrentPosition() => IsPlaying ? _basePosition + _playStopwatch.Elapsed : _basePosition;
+
+    /// <summary>
+    /// Called from <c>PlayerWindow</c>'s render-timer tick on the UI thread. Draws the current
+    /// frame if its bitmaps are ready, or just clears to the background colour and holds the
+    /// previous frame's content otherwise — decoding is fire-and-forget from here, not awaited,
+    /// so a slow decode never stalls the render loop. <see cref="PublishProgress"/> still
+    /// marshals through <c>_dispatcherQueue</c> even though this already runs on the UI thread,
+    /// matching the same discipline <c>MainViewModel</c> uses for its own background decode work
+    /// — cheap insurance if the render loop ever moves to a background thread later.
+    /// </summary>
+    public void RenderFrame(ICanvasResourceCreator resourceCreator, CanvasDrawingSession session, Size targetSize)
+    {
+        TimeSpan t = CurrentPosition();
+        if (t >= _project.Runtime)
+        {
+            t = _project.Runtime;
+            RaiseEndedOnce();
+        }
+
+        SlidePosition position = SlideTimeline.Locate(_project, t);
+        CanvasBitmap? current = BitmapForSlide(resourceCreator, position.SlideIndex);
+        CanvasBitmap? next = position.NextSlideIndex is { } nextIndex ? BitmapForSlide(resourceCreator, nextIndex) : null;
+
+        if (current is null || (position.NextSlideIndex is not null && next is null))
+        {
+            session.Clear(_project.BackgroundColor);
+            return;
+        }
+
+        FrameComposer.Render(session, _project, t, index => index == position.SlideIndex ? current : next!, targetSize);
+        ReleaseBitmapsExcept(position.NextSlideIndex is { } keepNext ? [position.SlideIndex, keepNext] : [position.SlideIndex]);
+        UpdateFadeVolume(t);
+        PublishProgress(t);
+    }
+
+    private CanvasBitmap? BitmapForSlide(ICanvasResourceCreator resourceCreator, int index)
+    {
+        if (!_bitmapTasks.TryGetValue(index, out Task<CanvasBitmap>? task))
+        {
+            task = SlideImageLoader.LoadBitmapAsync(resourceCreator, _project.Slides[index].SourcePath);
+            _bitmapTasks[index] = task;
+        }
+
+        // A faulted task (missing/moved/corrupt source file) leaves this slide permanently
+        // blank for the rest of the session — same per-item "don't crash the whole show over one
+        // bad file" tradeoff MainViewModel.LoadSlideAsync makes for the grid, but logged once
+        // rather than silently swallowed, so a bad file is at least diagnosable after the fact.
+        if (task.IsFaulted && _loggedDecodeFailures.Add(index))
+        {
+            AppLog.LogWarning("PlayerViewModel.BitmapForSlide", $"{_project.Slides[index].SourcePath}: {task.Exception}");
+        }
+
+        return task.IsCompletedSuccessfully ? task.Result : null;
+    }
+
+    // Mirrors Mp4VideoRenderer.ReleaseBitmapsExcept's LRU-of-two rule (spec §4.5) — not shared
+    // with it directly: that one evicts from a plain bitmap dictionary on a single forward decode
+    // pass, this one evicts from a dictionary of in-flight decode Tasks to support the player's
+    // non-blocking prefetch, different enough in shape that merging them would cost more than the
+    // ~10 duplicated lines it would save.
+    private void ReleaseBitmapsExcept(int[] keep)
+    {
+        foreach (int index in _bitmapTasks.Keys.ToArray())
+        {
+            if (keep.Contains(index))
+            {
+                continue;
+            }
+
+            if (_bitmapTasks[index].IsCompletedSuccessfully)
+            {
+                _bitmapTasks[index].Result.Dispose();
+            }
+
+            _bitmapTasks.Remove(index);
+        }
+    }
+
+    // Always-on ramp rather than branching per AudioMatch: harmless (and inaudible) once the
+    // track has already gone silent on its own (Trim's shorter-than-show case), and correctly
+    // covers every case the spec §4.2 table calls for a fade — Loop (always) and Trim/FitSlides'
+    // longer-than-show cases, where the track would otherwise hard-cut at the runtime boundary.
+    private void UpdateFadeVolume(TimeSpan t)
+    {
+        if (_audioPlayer is null)
+        {
+            return;
+        }
+
+        TimeSpan remaining = _project.Runtime - t;
+        _audioPlayer.Volume = remaining < FadeOutDuration
+            ? Math.Clamp(remaining.TotalSeconds / FadeOutDuration.TotalSeconds, 0, 1)
+            : 1.0;
+    }
+
+    private void PublishProgress(TimeSpan t)
+    {
+        double progress = _project.Runtime.TotalMilliseconds <= 0
+            ? 0
+            : Math.Clamp(t.TotalMilliseconds / _project.Runtime.TotalMilliseconds, 0, 1);
+        _dispatcherQueue.TryEnqueue(() => Progress = progress);
+    }
+
+    private void RaiseEndedOnce()
+    {
+        if (_endedFired)
+        {
+            return;
+        }
+
+        _endedFired = true;
+        _dispatcherQueue.TryEnqueue(() =>
+        {
+            IsPlaying = false;
+            Ended?.Invoke(this, EventArgs.Empty);
+        });
+    }
+
+    // MediaPlayer.MediaEnded fires on a WinRT callback thread, not the UI thread — but only
+    // touches _audioPlayer/_currentAudioTrackIndex here, neither of which the UI thread writes,
+    // so no dispatcher marshalling is needed for this handler specifically.
+    private void OnAudioTrackEnded(MediaPlayer sender, object args)
+    {
+        int? next = AudioSequencer.Advance(
+            _project.AudioMatch, _project.AudioTracks.Count, _currentAudioTrackIndex, CurrentPosition(), _project.Runtime);
+
+        if (next is not int nextIndex)
+        {
+            return;
+        }
+
+        _currentAudioTrackIndex = nextIndex;
+        sender.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[nextIndex].SourcePath));
+        sender.Play();
+    }
+
+    public void Cleanup()
+    {
+        foreach (Task<CanvasBitmap> task in _bitmapTasks.Values)
+        {
+            if (task.IsCompletedSuccessfully)
+            {
+                task.Result.Dispose();
+            }
+        }
+
+        _bitmapTasks.Clear();
+
+        if (_audioPlayer is not null)
+        {
+            _audioPlayer.MediaEnded -= OnAudioTrackEnded;
+            _audioPlayer.Dispose();
+        }
+    }
+}

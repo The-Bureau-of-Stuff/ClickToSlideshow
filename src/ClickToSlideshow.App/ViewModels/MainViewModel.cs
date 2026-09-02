@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.Runtime.InteropServices.WindowsRuntime;
 using ClickToSlideshow.App.Diagnostics;
 using ClickToSlideshow.App.State;
+using ClickToSlideshow.Core;
 using ClickToSlideshow.Core.Imaging;
 using ClickToSlideshow.Core.Model;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -177,6 +178,12 @@ public partial class MainViewModel : ObservableObject
     private SortOrder _currentSortOrder = SortOrder.NameNatural;
 
     public string? FolderPath { get; private set; }
+
+    // Snapshot for the M3 player: _project stays private and keeps being mutated in place by
+    // RenumberSlides/RenumberAudioTracks, so a still-open editor's later edits must never reach
+    // an in-flight playback session. SlideshowRenderer.EffectiveProject clones (and applies
+    // FitSlides scaling identically to the MP4 exporter).
+    internal SlideshowProject CreatePlaybackSnapshot() => SlideshowRenderer.EffectiveProject(_project);
 
     public static bool IsSupportedImage(string path) =>
         SupportedImageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);

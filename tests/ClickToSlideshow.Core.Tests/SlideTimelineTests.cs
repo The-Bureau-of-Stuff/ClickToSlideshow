@@ -89,4 +89,35 @@ public class SlideTimelineTests
 
         Assert.Throws<InvalidOperationException>(() => SlideTimeline.Locate(project, TimeSpan.Zero));
     }
+
+    [Fact]
+    public void StartTime_FirstSlide_IsZero()
+    {
+        TimeSpan start = SlideTimeline.StartTime(ThreeSlideProject(), 0);
+
+        Assert.Equal(TimeSpan.Zero, start);
+    }
+
+    [Fact]
+    public void StartTime_LaterSlide_SumsPrecedingDurationsAndTransitions()
+    {
+        // Slide 2 starts after slide 0's 4000ms + one 1000ms transition + slide 1's 4000ms + another transition.
+        TimeSpan start = SlideTimeline.StartTime(ThreeSlideProject(), 2);
+
+        Assert.Equal(TimeSpan.FromMilliseconds(10_000), start);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void StartTime_IsTheInverseOfLocate(int slideIndex)
+    {
+        SlideshowProject project = ThreeSlideProject();
+
+        SlidePosition position = SlideTimeline.Locate(project, SlideTimeline.StartTime(project, slideIndex));
+
+        Assert.Equal(slideIndex, position.SlideIndex);
+        Assert.Null(position.NextSlideIndex);
+    }
 }

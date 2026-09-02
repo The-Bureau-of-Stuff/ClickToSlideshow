@@ -17,9 +17,7 @@ public static class SlideshowRenderer
         IAudioMuxer? audioMuxer = null,
         CancellationToken cancellationToken = default)
     {
-        SlideshowProject effective = project.AudioMatch == AudioMatch.FitSlides && project.AudioTracks.Count > 0
-            ? WithSlideDurationsFitToAudio(project)
-            : project;
+        SlideshowProject effective = EffectiveProject(project);
 
         if (effective.AudioTracks.Count == 0)
         {
@@ -42,9 +40,26 @@ public static class SlideshowRenderer
     }
 
     /// <summary>
+    /// The project actually used for rendering or playback: always an independent clone of
+    /// <paramref name="project"/> — never the caller's own <see cref="SlideshowProject"/>
+    /// instance, since its <see cref="SlideshowProject.Slides"/>/<see cref="SlideshowProject.AudioTracks"/>
+    /// lists may belong to a still-open editor that keeps mutating them in place (e.g.
+    /// <c>MainViewModel</c>'s <c>RenumberSlides</c>/<c>RenumberAudioTracks</c>) while this render
+    /// or a live playback session is in flight — with FitSlides duration scaling applied if the
+    /// project's <see cref="SlideshowProject.AudioMatch"/> requires it (spec §4.2). Shared by the
+    /// MP4 exporter and the fullscreen player so both compute FitSlides identically.
+    /// </summary>
+    public static SlideshowProject EffectiveProject(SlideshowProject project)
+    {
+        return project.AudioMatch == AudioMatch.FitSlides && project.AudioTracks.Count > 0
+            ? WithSlideDurationsFitToAudio(project)
+            : CloneWithSlides(project, CloneSlides(project.Slides), project.DefaultSlideMs);
+    }
+
+    /// <summary>
     /// FitSlides scales every slide duration proportionally so the show matches the audio, and
-    /// never rewrites the caller's stored values (spec §4.2) — returns a new project rather than
-    /// mutating <paramref name="project"/>.
+    /// never rewrites the caller's stored values (spec §4.2) — the clone this returns is the
+    /// only place the scaled values live.
     /// </summary>
     private static SlideshowProject WithSlideDurationsFitToAudio(SlideshowProject project)
     {
@@ -55,31 +70,41 @@ public static class SlideshowRenderer
 
         if (currentSlideMs <= 0 || targetSlideMs <= 0)
         {
-            return project;
+            return CloneWithSlides(project, CloneSlides(project.Slides), project.DefaultSlideMs);
         }
 
         double scale = (double)targetSlideMs / currentSlideMs;
 
-        List<Slide> scaledSlides = project.Slides.Select(slide => new Slide
+        List<Slide> scaledSlides = CloneSlides(
+            project.Slides, slide => (int)Math.Round((slide.DurationMs ?? project.DefaultSlideMs) * scale));
+
+        return CloneWithSlides(project, scaledSlides, (int)Math.Round(project.DefaultSlideMs * scale));
+    }
+
+    private static List<Slide> CloneSlides(IEnumerable<Slide> slides) => CloneSlides(slides, slide => slide.DurationMs);
+
+    // durationMs takes the whole Slide (not just its DurationMs) so FitSlides scaling can fall
+    // back to the project's DefaultSlideMs for a slide with no per-slide override.
+    private static List<Slide> CloneSlides(IEnumerable<Slide> slides, Func<Slide, int?> durationMs) =>
+        slides.Select(slide => new Slide
         {
             SourcePath = slide.SourcePath,
-            DurationMs = (int)Math.Round((slide.DurationMs ?? project.DefaultSlideMs) * scale),
+            DurationMs = durationMs(slide),
             RotationDegrees = slide.RotationDegrees,
             TransitionIn = slide.TransitionIn,
         }).ToList();
 
-        return new SlideshowProject
-        {
-            FormatVersion = project.FormatVersion,
-            Slides = scaledSlides,
-            AudioTracks = project.AudioTracks,
-            DefaultSlideMs = (int)Math.Round(project.DefaultSlideMs * scale),
-            TransitionKind = project.TransitionKind,
-            TransitionMs = project.TransitionMs,
-            Resolution = project.Resolution,
-            FitMode = project.FitMode,
-            BackgroundColor = project.BackgroundColor,
-            AudioMatch = project.AudioMatch,
-        };
-    }
+    private static SlideshowProject CloneWithSlides(SlideshowProject project, List<Slide> slides, int defaultSlideMs) => new()
+    {
+        FormatVersion = project.FormatVersion,
+        Slides = slides,
+        AudioTracks = project.AudioTracks.ToList(),
+        DefaultSlideMs = defaultSlideMs,
+        TransitionKind = project.TransitionKind,
+        TransitionMs = project.TransitionMs,
+        Resolution = project.Resolution,
+        FitMode = project.FitMode,
+        BackgroundColor = project.BackgroundColor,
+        AudioMatch = project.AudioMatch,
+    };
 }

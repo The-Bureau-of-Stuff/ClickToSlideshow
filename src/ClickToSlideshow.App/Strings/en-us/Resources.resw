@@ -47,6 +47,9 @@
   <data name="FitModeFillItem.Content" xml:space="preserve"><value>Fill (crop)</value></data>
   <data name="BackgroundColorLabel.Text" xml:space="preserve"><value>Background colour</value></data>
 
+  <data name="PlayButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Play</value></data>
+  <data name="PlayButtonText.Text" xml:space="preserve"><value>Play</value></data>
+
   <!-- Empty state -->
   <data name="EmptyStateText.Text" xml:space="preserve"><value>Choose a folder of photos to get started</value></data>
   <data name="ChooseFolderButton.Content" xml:space="preserve"><value>Choose folder&#8230;</value></data>
@@ -91,6 +94,14 @@
     <value>{0} of {1}</value>
     <comment>{0} = current slide number, {1} = total slide count, e.g. "3 of 12"</comment>
   </data>
+
+  <!-- Player window chrome (M3) -->
+  <data name="PlayerPreviousButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Previous slide</value></data>
+  <data name="PlayerPreviousButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Previous slide</value></data>
+  <data name="PlayerPlayPauseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Play or pause</value></data>
+  <data name="PlayerPlayPauseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Play or pause</value></data>
+  <data name="PlayerNextButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Next slide</value></data>
+  <data name="PlayerNextButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Next slide</value></data>
 
   <!-- Window title (code-behind) -->
   <data name="WindowTitle" xml:space="preserve"><value>ClickTo: Slideshow</value></data>

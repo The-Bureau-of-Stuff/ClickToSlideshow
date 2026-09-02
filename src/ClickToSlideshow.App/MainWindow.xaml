@@ -11,30 +11,6 @@
             <converters:SlideCountConverter x:Key="SlideCount"/>
             <converters:DurationBadgeConverter x:Key="DurationBadge"/>
             <converters:TransitionGlyphConverter x:Key="TransitionGlyph"/>
-
-            <!-- Defined here rather than in GridView.Resources: a StaticResource only resolves
-                 against its element's ancestor chain, and the preview overlay's buttons are
-                 siblings of the GridView, not descendants of it — a GridView-scoped style is
-                 invisible to them. -->
-            <Style x:Key="IconButtonStyle" TargetType="Button">
-                <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="BorderThickness" Value="0"/>
-                <Setter Property="Padding" Value="6,4"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="Button">
-                            <Border
-                                Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}">
-                                <ContentPresenter
-                                    Content="{TemplateBinding Content}"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"/>
-                            </Border>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
         </Grid.Resources>
 
         <Grid>
@@ -77,10 +53,26 @@
                     </SplitButton>
                 </StackPanel>
 
-                <TextBlock
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    Text="{Binding Slides.Count, Converter={StaticResource SlideCount}}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Text="{Binding Slides.Count, Converter={StaticResource SlideCount}}"/>
+
+                    <!-- Primary action (spec §4.3) — Save (MP4/PPTX/JSON) is M4, not yet built.
+                         No IsEnabled binding: the empty-project no-op is handled in the click
+                         handler itself, same reason ErrorMessage below uses {Binding} not
+                         x:Bind — x:Bind + Converter doesn't compile at a Window root. -->
+                    <Button
+                        x:Uid="PlayButton"
+                        Click="PlayButton_Click"
+                        Background="{ThemeResource AccentButtonBackground}"
+                        BorderBrush="{ThemeResource AccentButtonBorderBrush}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE768;" FontSize="14"/>
+                            <TextBlock x:Uid="PlayButtonText"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
 
             <!-- Hand-rolled instead of Expander — see Img2PDF.App's MainWindow.xaml for the

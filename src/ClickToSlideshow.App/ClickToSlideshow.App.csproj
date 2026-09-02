@@ -24,6 +24,10 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.3.1" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.3.1" />
+    <!-- Direct reference for M3's PlayerWindow (CanvasAnimatedControl) — Core's own reference
+         only flows transitively, which the XAML markup compiler doesn't scan for XAML-usable
+         types, matching Core.csproj's own pinned version (see that file's comment). -->
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.2.0" />
   </ItemGroup>
 
   <ItemGroup>
