@@ -23,7 +23,7 @@ public static class SlideImageLoader
     public static async Task<CanvasBitmap> LoadBitmapAsync(ICanvasResourceCreator resourceCreator, string path)
     {
         BitmapDecoder decoder = await OpenDecoderAsync(path);
-        SoftwareBitmap rawBitmap = await decoder.GetSoftwareBitmapAsync(
+        using SoftwareBitmap rawBitmap = await decoder.GetSoftwareBitmapAsync(
             BitmapPixelFormat.Bgra8,
             BitmapAlphaMode.Premultiplied,
             new BitmapTransform(),

@@ -18,18 +18,24 @@ public class SlideImageLoaderTests
     public async Task LoadBitmapAsync_ExifTaggedPortraitPhoto_ReturnsRawUnrotatedDimensions()
     {
         string path = await WriteExifTaggedJpegAsync(rawWidth: 40, rawHeight: 20, exifOrientation: 6);
+        try
+        {
+            CanvasDevice device = CanvasDevice.GetSharedDevice();
+            CanvasBitmap bitmap = await SlideImageLoader.LoadBitmapAsync(device, path);
 
-        CanvasDevice device = CanvasDevice.GetSharedDevice();
-        CanvasBitmap bitmap = await SlideImageLoader.LoadBitmapAsync(device, path);
-
-        Assert.Equal(40u, bitmap.SizeInPixels.Width);
-        Assert.Equal(20u, bitmap.SizeInPixels.Height);
+            Assert.Equal(40u, bitmap.SizeInPixels.Width);
+            Assert.Equal(20u, bitmap.SizeInPixels.Height);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     private static async Task<string> WriteExifTaggedJpegAsync(int rawWidth, int rawHeight, ushort exifOrientation)
     {
         string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.jpg");
-        var sourceBitmap = new SoftwareBitmap(BitmapPixelFormat.Bgra8, rawWidth, rawHeight, BitmapAlphaMode.Premultiplied);
+        using SoftwareBitmap sourceBitmap = new(BitmapPixelFormat.Bgra8, rawWidth, rawHeight, BitmapAlphaMode.Premultiplied);
 
         StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(path)!);
         StorageFile outputFile = await folder.CreateFileAsync(Path.GetFileName(path), CreationCollisionOption.ReplaceExisting);
