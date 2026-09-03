@@ -6,6 +6,7 @@ using ClickToSlideshow.App.State;
 using ClickToSlideshow.Core;
 using ClickToSlideshow.Core.Imaging;
 using ClickToSlideshow.Core.Model;
+using ClickToSlideshow.Core.Pptx;
 using ClickToSlideshow.Core.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Dispatching;
@@ -196,17 +197,29 @@ public partial class MainViewModel : ObservableObject
 
     internal void SaveProjectJson(string outputPath) => SlideshowProjectFile.Save(CreateSaveSnapshot(), outputPath);
 
+    // Unscaled, like SaveProjectJson — WriteAsync applies EffectiveProject internally for its own
+    // rendering (so the deck's timings still match what Play/Save Video would show) but embeds
+    // this original snapshot in its custom XML part, so reopening the PPTX restores the user's
+    // exact authored durations rather than whatever FitSlides scaled them to (spec §4.2: "never
+    // rewrites the stored per-slide values" — the same invariant JSON save already honours).
+    internal Task RenderPptxAsync(string outputPath, CancellationToken cancellationToken) =>
+        PptxSlideshowWriter.WriteAsync(CreateSaveSnapshot(), outputPath, cancellationToken);
+
     // Replaces the current project outright (Slides/AudioTracks cleared first) — unlike
     // LoadSlidesAsync, which only ever runs against a fresh, empty VM, Open can be clicked with a
     // project already loaded. No unsaved-changes prompt: flagged as a known gap, not silently cut.
-    internal async Task LoadProjectAsync(string jsonPath)
+    // Accepts both project-JSON and PPTX (round-trip via its embedded custom XML part, spec §4.8) —
+    // dispatched by extension since both reconstruct the same SlideshowProject shape.
+    internal async Task LoadProjectAsync(string projectPath)
     {
         IsLoading = true;
         ErrorMessage = null;
         try
         {
-            SlideshowProject loaded = SlideshowProjectFile.Load(jsonPath);
-            FolderPath = Path.GetDirectoryName(jsonPath);
+            SlideshowProject loaded = string.Equals(Path.GetExtension(projectPath), ".pptx", StringComparison.OrdinalIgnoreCase)
+                ? PptxProjectReader.ReadEmbeddedProject(projectPath)
+                : SlideshowProjectFile.Load(projectPath);
+            FolderPath = Path.GetDirectoryName(projectPath);
 
             DefaultSlideMs = loaded.DefaultSlideMs;
             TransitionKind = loaded.TransitionKind;

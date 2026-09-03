@@ -25,6 +25,37 @@ public static class SlideshowProjectFile
     {
         string baseDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
 
+        string? directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        File.WriteAllText(path, ToJson(project, baseDirectory));
+    }
+
+    public static SlideshowProject Load(string path)
+    {
+        string baseDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+
+        try
+        {
+            return FromJson(File.ReadAllText(path), baseDirectory);
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException($"'{path}' is not a valid ClickTo: Slideshow project file.");
+        }
+    }
+
+    /// <summary>
+    /// The JSON representation on its own, addressed relative to <paramref name="baseDirectory"/>
+    /// rather than a file path — shared by <see cref="Save"/> and the PPTX writer's embedded
+    /// custom XML part (spec §4.8), so both use the exact same DTO mapping and relative-path
+    /// convention.
+    /// </summary>
+    public static string ToJson(SlideshowProject project, string baseDirectory)
+    {
         var dto = new ProjectDto
         {
             FormatVersion = project.FormatVersion,
@@ -53,29 +84,21 @@ public static class SlideshowProjectFile
             AudioMatch = project.AudioMatch,
         };
 
-        string? directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        File.WriteAllText(path, JsonSerializer.Serialize(dto, JsonOptions));
+        return JsonSerializer.Serialize(dto, JsonOptions);
     }
 
-    public static SlideshowProject Load(string path)
+    /// <summary>The inverse of <see cref="ToJson"/> — see its doc comment for why this is split out from <see cref="Load"/>.</summary>
+    public static SlideshowProject FromJson(string json, string baseDirectory)
     {
-        string json = File.ReadAllText(path);
         ProjectDto dto = JsonSerializer.Deserialize<ProjectDto>(json, JsonOptions)
-            ?? throw new InvalidOperationException($"'{path}' is not a valid ClickTo: Slideshow project file.");
+            ?? throw new JsonException("Deserialized to a null project.");
 
         if (dto.FormatVersion > SlideshowProject.CurrentFormatVersion)
         {
             throw new InvalidOperationException(
-                $"'{path}' was saved by a newer version of ClickTo: Slideshow (format {dto.FormatVersion}) "
+                $"This project was saved by a newer version of ClickTo: Slideshow (format {dto.FormatVersion}) "
                 + $"and can't be opened by this version (format {SlideshowProject.CurrentFormatVersion}).");
         }
-
-        string baseDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
 
         return new SlideshowProject
         {

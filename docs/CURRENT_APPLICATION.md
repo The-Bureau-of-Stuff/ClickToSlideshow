@@ -2,15 +2,19 @@
 
 ## Overview
 M1 (core render engine, `ClickToSlideshow.Cli`), M2 (WinUI 3 editor shell,
-`ClickToSlideshow.App`), M3 (fullscreen playback, same `.App` project), and M4 (save flows: MP4
-and project JSON) are all built and verified — see `docs/clickto-slideshow-spec.md` and
-`docs/clickto-slideshow-decisions.md` for the full design. PPTX (M5) has not started.
+`ClickToSlideshow.App`), M3 (fullscreen playback, same `.App` project), M4 (save flows: MP4
+and project JSON), and M5 (PPTX writer) are all built — see `docs/clickto-slideshow-spec.md` and
+`docs/clickto-slideshow-decisions.md` for the full design. M5 is built and **confirmed against
+real PowerPoint** (2026-09-03) — see Known Issues for two real bugs that verification caught
+(neither would have been caught by `OpenXmlValidator` or the round-trip test alone) and one
+remaining minor gap.
 
 ## Architecture
 Three of five planned projects exist: `ClickToSlideshow.Core` (timeline model, frame composer,
-transitions, MP4 renderer, audio muxer, live-playback support), `ClickToSlideshow.Cli`
-(headless render, no UI), and `ClickToSlideshow.App` (WinUI 3 editor shell + fullscreen player),
-plus `ClickToSlideshow.Core.Tests` and `ClickToSlideshow.App.Tests` (xunit).
+transitions, MP4 renderer, audio muxer, PPTX writer/reader, live-playback support),
+`ClickToSlideshow.Cli` (headless render, no UI), and `ClickToSlideshow.App` (WinUI 3 editor
+shell + fullscreen player), plus `ClickToSlideshow.Core.Tests` and `ClickToSlideshow.App.Tests`
+(xunit).
 `.ShellExtension`/`.Package` are not started — see the spec §3 and CLAUDE.md's Build section for
 the full planned layout. `.App` is ported from `Img2PDF.App`'s `MainWindow`/`MainViewModel`
 (CommunityToolkit.Mvvm, unpackaged `WindowsPackageType=None`, same `WindowsAppSDKSelfContained=false`
@@ -52,14 +56,38 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   `AudioMatch` and which track just ended, decides the next track index to play or `null`
   (stop/silence). Live-triggered mirror of the muxer's Loop/Trim sequencing, independently
   testable without a `MediaPlayer`.
+- `src/ClickToSlideshow.Core/Pptx/PptxSlideGeometry.cs` (M5) — pure function computing a
+  picture shape's off/ext/rotation/crop on a PPTX slide, mirroring `SlideTransform.Compute`'s
+  Fit/Fill scale rule exactly so a PPTX slide and a Win2D-rendered frame show the same
+  crop/letterbox. No OpenXml/WinRT dependency, so it's the one piece of M5 fully unit-tested
+  with precise numeric assertions rather than schema/round-trip checks.
+- `src/ClickToSlideshow.Core/Pptx/PptxSlideshowWriter.cs` (M5) — writes a `SlideshowProject` to
+  PPTX (spec §4.8): full-bleed picture + background-colour rectangle per slide (using
+  `PptxSlideGeometry`), the §4.6 transition mapping (`<p:transition>`, with the effect duration
+  as a `p14:dur` extension element — not the SDK's own `Transition.Duration` property, which
+  serializes as a bare attribute `OpenXmlValidator` rejects, found by running it, not assumed),
+  a single background audio track spanning the show via a `<p:timing>` tree built from
+  PowerPoint's own "play across slides" shape, per-slide notes (filename + Date Taken), and the
+  project JSON embedded as a custom XML part. Images passthrough their original bytes for
+  formats PowerPoint's image part supports (jpg/png/gif/bmp/tif); heic/webp/avif (which this app
+  otherwise accepts, per M2's Known Issues) are decoded via `SlideImageLoader` and re-encoded to
+  PNG first. Uses `SlideshowRenderer.EffectiveProject`, not `Clone` — PPTX is a rendering
+  consumer like the MP4 exporter, not like JSON.
+- `src/ClickToSlideshow.Core/Pptx/PptxProjectReader.cs` (M5) — the read half of the round-trip:
+  extracts the embedded custom XML part and hands it to `SlideshowProjectFile.FromJson`, the
+  exact DTO mapping the JSON loader uses (both loaders now go through `SlideshowProjectFile.ToJson`/
+  `FromJson`, with `Save`/`Load` as thin file-I/O wrappers, so JSON and PPTX projects resolve
+  relative paths identically).
 - `src/ClickToSlideshow.Cli/Program.cs` — CLI entry point (`--list`/`--audio`/`--output`/etc.).
 - `src/ClickToSlideshow.App/ViewModels/MainViewModel.cs` — grid/audio-strip state: load (folder
   path or `--list`/`--skipped`), sort, drag-reorder, rotate, remove, undo (20-deep), audio-track
   management, and the project-settings proxies (default duration, transition, resolution, fit,
-  background colour, `AudioMatch`) that drive the runtime bar. `LoadProjectAsync` (M4) rebuilds
-  the grid/audio-strip/options from a loaded `SlideshowProject` — modeled directly on the
-  existing folder-load path, including reusing `LoadSlideAsync`'s per-tile error state for a
-  missing image source, so "report missing sources per-slide" (spec §4.8) needed no new UI.
+  background colour, `AudioMatch`) that drive the runtime bar. `LoadProjectAsync` (M4; extended
+  M5 for `.pptx`) rebuilds the grid/audio-strip/options from a loaded `SlideshowProject` —
+  modeled directly on the existing folder-load path, including reusing `LoadSlideAsync`'s
+  per-tile error state for a missing image source, so "report missing sources per-slide" (spec
+  §4.8) needed no new UI. Dispatches to `PptxProjectReader` or `SlideshowProjectFile.Load` by
+  extension; `RenderPptxAsync` (M5) is the Save-menu counterpart to `RenderVideoAsync`.
 - `src/ClickToSlideshow.App/State/SaveFileNaming.cs` (M4) — default output filename
   (`Slideshow_yyyy-MM-dd{extension}`) and `" (2)"`/`" (3)"` collision resolution, ported from
   `Img2PDF.App`'s file of the same name (its own doc comment explains why a date stamp beats a
@@ -93,7 +121,8 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
 `Microsoft.Graphics.Win2D` 1.2.0 (frame compositing), `Microsoft.WindowsAppSDK` 2.3.1 (pinned —
 see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObject`/
 `[ObservableProperty]`, no `RelayCommand`/DI container, matching `Img2PDF.App`'s usage).
-`DocumentFormat.OpenXml` (PPTX writer) not yet added, waiting for M5.
+`DocumentFormat.OpenXml` 3.5.1 (PPTX read/write, `.Core` only — pinned to the resolved version;
+3.5.0 wasn't available on nuget.org at the time this was added).
 
 ## Known Issues / Constraints
 
@@ -204,4 +233,51 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
   - **No unsaved-changes warning on Open** — clicking Open while the editor has unsaved edits
     replaces the project outright, undo stack included. Confirmed with the user's plan approval
     as an accepted gap, not silently cut; flagged again here since it's easy to trip over.
-  - PPTX is not in the Save menu this milestone (M5) — absent, not a disabled placeholder.
+- **M5 (PPTX writer) built and confirmed in real PowerPoint (2026-09-03).** `OpenXmlValidator`
+  and a round-trip test were necessary but nowhere near sufficient — the M1/M3 lesson ("dotnet
+  test passing is not sufficient for this pipeline") held here too. Two real bugs were caught
+  only by opening an actual generated deck in real PowerPoint, both now fixed:
+  - **Every 90°/270°-rotated picture was mispositioned** — rendered as a small image
+    corner-anchored on the slide instead of filling the frame. Root cause in
+    `PptxSlideGeometry.cs`: the picture's `off` (top-left position) was computed from the
+    *rotated* bounding box instead of the shape's own *local* (unrotated) box — OOXML rotates a
+    shape about the center of its local box, so centering must use the local box's center, not
+    the rotated bounding box's position (they're different points whenever rotation swaps
+    width/height). The two existing 90°-rotation unit tests had hand-derived expected values
+    from the same flawed reasoning as the bug, so they passed anyway — a
+    `Compute_AnyRotationOrFitMode_LocalBoxCenterIsCanvasCenter` theory test now checks the
+    underlying invariant directly (local box center == canvas center) rather than a per-case
+    magic number, specifically so this class of bug can't hide behind a self-consistent wrong
+    derivation again.
+  - **The file triggered PowerPoint's "found a problem, can repair" prompt on every open** —
+    `OpenXmlValidator` stayed silent. Root cause: `SlideLayoutPart` never got the required
+    back-reference relationship to its `SlideMasterPart` (only the forward master→layout
+    relationship existed, needed for `SlideLayoutIdList`). Fixed with one line
+    (`layoutPart.AddPart(masterPart)`); regression-covered by
+    `WriteAsync_SlideLayoutPart_HasBackReferenceToItsSlideMaster`.
+  - **Confirmed working**: clean open with no repair prompt; slide order; transition *type* per
+    slide (Push, Fade); the `advTm` slide-display timing (read back correctly as configured,
+    e.g. 3.00s); the background-audio shape survives as a real (hidden) object in the slide
+    (checked via PowerPoint's own Selection Pane); Slide Show mode starts and advances through
+    all three slides with no crash or error dialog — confirming the `<p:timing>` tree, the
+    trickiest piece of OOXML in this milestone, doesn't break playback.
+  - **Remaining known gap**: the transition *effect duration* (`p14:dur`, meant to carry
+    `project.TransitionMs`) reads back as PowerPoint's own default (0.50s) rather than the
+    configured value, confirmed by inspecting the Transitions ribbon's Duration field on a
+    deck built with `TransitionMs = 800`. The GUID used
+    (`{EAA6730D-0743-4B7B-BFB1-B6FBFC0E5A2C}`) was recalled from memory, not verified against
+    current Office documentation, and is the leading suspect — this Office 365 build may expect
+    a different/newer extension for its 0.01s-precision duration control. Low severity (slide
+    timing and transition type are unaffected; only the transition's own animation length is
+    off) — flagged rather than guessed at further.
+  - **User-confirmed scope cuts, not silent gaps:**
+    - Only the *first* audio track is embedded, played once across the whole show — unlike the
+      MP4 exporter's multi-track Loop/Trim/FitSlides sequencing. A project with more than one
+      audio track silently drops all but the first on PPTX export (nothing in the UI warns
+      about this yet).
+    - No PPTX equivalent for the spec's "fade-out at the end" (only "fade-in at the start" via
+      slide 1's own transition) — there's no slide after the last one to carry a transition into.
+  - Formats PowerPoint's native image part doesn't support (heic/webp/avif — all accepted
+    elsewhere in this app per M2's Known Issues) are decoded and re-encoded to PNG before
+    embedding; jpg/png/gif/bmp/tif pass through as the original bytes untouched. Not
+    independently re-verified against real PowerPoint this pass (the demo deck used only jpg).

@@ -155,6 +155,7 @@ public sealed partial class MainWindow : Window
     {
         var picker = new FileOpenPicker { ViewMode = PickerViewMode.List };
         picker.FileTypeFilter.Add(".json");
+        picker.FileTypeFilter.Add(".pptx");
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
 
         StorageFile? file = await picker.PickSingleFileAsync();
@@ -209,6 +210,38 @@ public sealed partial class MainWindow : Window
             SaveProgressPanel.Visibility = Visibility.Collapsed;
             _saveCts.Dispose();
             _saveCts = null;
+            _isSaving = false;
+        }
+    }
+
+    private async void SavePptx_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Slides.Count == 0 || _isSaving)
+        {
+            return;
+        }
+
+        StorageFile? file = await PickSaveFileAsync(PickerLocationId.DocumentsLibrary, "SavePptxFileTypeLabel", ".pptx");
+        if (file is null)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        try
+        {
+            await ViewModel.RenderPptxAsync(file.Path, CancellationToken.None);
+            _lastSavedPath = file.Path;
+            SaveSuccessInfoBar.Message = file.Name;
+            SaveSuccessInfoBar.IsOpen = true;
+        }
+        catch (Exception ex)
+        {
+            AppLog.LogError("SavePptx_Click", ex);
+            ViewModel.ErrorMessage = ex.Message;
+        }
+        finally
+        {
             _isSaving = false;
         }
     }

@@ -66,8 +66,7 @@
                     <!-- Primary actions (spec §4.3). No IsEnabled binding on either: the
                          empty-project no-op is handled in each click handler itself, same reason
                          ErrorMessage below uses {Binding} not x:Bind — x:Bind + Converter doesn't
-                         compile at a Window root. Save's PowerPoint (PPTX) item is M5 — absent,
-                         not disabled. -->
+                         compile at a Window root. -->
                     <Button
                         x:Uid="PlayButton"
                         Click="PlayButton_Click"
@@ -85,6 +84,7 @@
                         <SplitButton.Flyout>
                             <MenuFlyout Placement="Bottom">
                                 <MenuFlyoutItem x:Uid="SaveVideoItem" Click="SaveVideo_Click"/>
+                                <MenuFlyoutItem x:Uid="SavePptxItem" Click="SavePptx_Click"/>
                                 <MenuFlyoutItem x:Uid="SaveProjectItem" Click="SaveProjectJson_Click"/>
                             </MenuFlyout>
                         </SplitButton.Flyout>

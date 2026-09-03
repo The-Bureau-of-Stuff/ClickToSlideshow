@@ -58,6 +58,7 @@
   <data name="SaveButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Save the show</value></data>
   <data name="SaveButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Save</value></data>
   <data name="SaveVideoItem.Text" xml:space="preserve"><value>Video (MP4)&#8230;</value></data>
+  <data name="SavePptxItem.Text" xml:space="preserve"><value>PowerPoint (PPTX)&#8230;</value></data>
   <data name="SaveProjectItem.Text" xml:space="preserve"><value>Project (JSON)&#8230;</value></data>
   <data name="CancelSaveButton.Content" xml:space="preserve"><value>Cancel</value></data>
   <data name="SaveSuccessInfoBar.Title" xml:space="preserve"><value>Saved</value></data>
@@ -141,6 +142,7 @@
   <data name="WebpCodecMissingMessage" xml:space="preserve"><value>This WEBP photo needs the "Webp Image Extensions" app from the Microsoft Store to open. Install it, then reload this file.</value></data>
   <data name="CodecMissingLinkButton.Content" xml:space="preserve"><value>Open Microsoft Store</value></data>
   <data name="SaveVideoFileTypeLabel" xml:space="preserve"><value>MP4 Video</value></data>
+  <data name="SavePptxFileTypeLabel" xml:space="preserve"><value>PowerPoint Presentation</value></data>
   <data name="SaveProjectFileTypeLabel" xml:space="preserve"><value>ClickTo: Slideshow Project</value></data>
 
   <!-- Unhandled-exception fallback (App.xaml.cs) -->
