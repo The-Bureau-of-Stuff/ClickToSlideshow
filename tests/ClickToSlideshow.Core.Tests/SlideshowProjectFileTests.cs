@@ -96,7 +96,7 @@ public class SlideshowProjectFileTests : IDisposable
     }
 
     [Fact]
-    public void Load_FormatVersionNewerThanSupported_Throws()
+    public void Load_FormatVersionNewerThanSupported_ThrowsWithPathInMessage()
     {
         File.WriteAllText(JsonPath, /* lang=json */ """
             {
@@ -113,7 +113,12 @@ public class SlideshowProjectFileTests : IDisposable
             }
             """);
 
-        Assert.Throws<InvalidOperationException>(() => SlideshowProjectFile.Load(JsonPath));
+        // The path matters here, not just the exception type: MainViewModel.LoadProjectAsync
+        // surfaces ex.Message verbatim as the on-screen error, so a user opening a stale project
+        // needs to see which file it's complaining about.
+        InvalidOperationException exception =
+            Assert.Throws<InvalidOperationException>(() => SlideshowProjectFile.Load(JsonPath));
+        Assert.Contains(JsonPath, exception.Message);
     }
 
     private string ReadStoredSlideSourcePath()

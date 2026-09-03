@@ -46,6 +46,13 @@ public static class SlideshowProjectFile
         {
             throw new InvalidOperationException($"'{path}' is not a valid ClickTo: Slideshow project file.");
         }
+        catch (InvalidOperationException ex)
+        {
+            // FromJson has no path of its own to report (shared with the PPTX reader, which has
+            // no comparable "path" for an embedded JSON blob) — restore it here for the one
+            // caller that does.
+            throw new InvalidOperationException($"'{path}': {ex.Message}");
+        }
     }
 
     /// <summary>

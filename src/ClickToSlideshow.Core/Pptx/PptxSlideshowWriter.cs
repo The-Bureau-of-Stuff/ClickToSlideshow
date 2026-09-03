@@ -68,7 +68,7 @@ public static class PptxSlideshowWriter
             // MP4 exporter's multi-track Loop/Trim sequencing — see docs/CURRENT_APPLICATION.md.
             MediaDataPart? backgroundAudioPart = renderProject.AudioTracks.Count == 0
                 ? null
-                : await CreateBackgroundAudioMediaPartAsync(document, renderProject.AudioTracks[0], cancellationToken);
+                : CreateBackgroundAudioMediaPart(document, renderProject.AudioTracks[0], cancellationToken);
 
             presentationPart.Presentation.SlideIdList = new P.SlideIdList();
             presentationPart.Presentation.SlideMasterIdList = new P.SlideMasterIdList(
@@ -419,7 +419,7 @@ public static class PptxSlideshowWriter
     /// extension has no matching <see cref="MediaDataPartType"/> member, so it goes through the
     /// content-type overload instead of the enum.
     /// </summary>
-    private static Task<MediaDataPart> CreateBackgroundAudioMediaPartAsync(
+    private static MediaDataPart CreateBackgroundAudioMediaPart(
         PresentationDocument document, AudioTrack track, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -437,7 +437,7 @@ public static class PptxSlideshowWriter
             mediaDataPart.FeedData(sourceStream);
         }
 
-        return Task.FromResult(mediaDataPart);
+        return mediaDataPart;
     }
 
     /// <summary>
