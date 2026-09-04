@@ -3,22 +3,25 @@
 ## Overview
 M1 (core render engine, `ClickToSlideshow.Cli`), M2 (WinUI 3 editor shell,
 `ClickToSlideshow.App`), M3 (fullscreen playback, same `.App` project), M4 (save flows: MP4
-and project JSON), M5 (PPTX writer), and M6 (shell extension) are all built — see
-`docs/clickto-slideshow-spec.md` and `docs/clickto-slideshow-decisions.md` for the full design.
-M5 is built and **confirmed against real PowerPoint** (2026-09-03) — see Known Issues for two
-real bugs that verification caught (neither would have been caught by `OpenXmlValidator` or the
-round-trip test alone) and one remaining minor gap. M6 is built and **verified end-to-end**
-(2026-09-04) via direct COM instantiation of the registered `IExplorerCommand` (`GetTitle`,
-`GetState`, `Invoke`), confirming the real launch pipeline through to the app loading the file.
+and project JSON), M5 (PPTX writer), M6 (shell extension), and M7 (MSIX packaging) are all
+built — see `docs/clickto-slideshow-spec.md` and `docs/clickto-slideshow-decisions.md` for the
+full design. M5 is built and **confirmed against real PowerPoint** (2026-09-03) — see Known
+Issues for two real bugs that verification caught (neither would have been caught by
+`OpenXmlValidator` or the round-trip test alone) and one remaining minor gap. M6 is built and
+**verified end-to-end** (2026-09-04) via direct COM instantiation of the registered
+`IExplorerCommand` (`GetTitle`, `GetState`, `Invoke`), confirming the real launch pipeline
+through to the app loading the file. M7 is built and **verified via a real MSIX deploy**
+(2026-09-04) — the packaged app was registered and launched through its actual package
+identity (`shell:AppsFolder`/AUMID activation), the gap M6 flagged as unverified.
 
 ## Architecture
-Four of five planned projects exist: `ClickToSlideshow.Core` (timeline model, frame composer,
+All five planned projects exist: `ClickToSlideshow.Core` (timeline model, frame composer,
 transitions, MP4 renderer, audio muxer, PPTX writer/reader, live-playback support),
 `ClickToSlideshow.Cli` (headless render, no UI), `ClickToSlideshow.App` (WinUI 3 editor shell +
-fullscreen player), and `ClickToSlideshow.ShellExtension` (native C++/WRL `IExplorerCommand`),
-plus `ClickToSlideshow.Core.Tests` and `ClickToSlideshow.App.Tests` (xunit).
-`.Package` is not started — see the spec §3 and CLAUDE.md's Build section for the full planned
-layout. `.App` is ported from `Img2PDF.App`'s `MainWindow`/`MainViewModel`
+fullscreen player), `ClickToSlideshow.ShellExtension` (native C++/WRL `IExplorerCommand`), and
+`ClickToSlideshow.Package` (wapproj → MSIX), plus `ClickToSlideshow.Core.Tests` and
+`ClickToSlideshow.App.Tests` (xunit). `.App` is ported from `Img2PDF.App`'s
+`MainWindow`/`MainViewModel`
 (CommunityToolkit.Mvvm, unpackaged `WindowsPackageType=None`, same `WindowsAppSDKSelfContained=false`
 pairing as `.Cli`/M0), with Slide/AudioTrack-specific pieces (duration badges, transition
 glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`PlayerViewModel`
@@ -127,8 +130,20 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   expansion, and the same `%LOCALAPPDATA%\Temp\ClickToSlideshow\{guid}.list`/`.skipped`
   temp-file IPC (never paths on the command line — 300-photo selections are the normal case).
   New CLSID (`{C9E2689D-69D4-4A4F-85B0-9F7CFA6F3726}`), registered per-user under
-  `AllFilesystemObjects\shell\ClickToSlideshow` (HKCU, `regsvr32`, no admin — dev/test only
-  until M7's MSIX manifest registration exists).
+  `AllFilesystemObjects\shell\ClickToSlideshow` (HKCU, `regsvr32`, no admin — dev/test only)
+  or, once packaged, via M7's MSIX manifest `windows.comServer`/`windows.fileExplorerContextMenus`
+  extensions instead (no registry writes at all).
+- `src/ClickToSlideshow.Package/Package.appxmanifest` (M7) — declares the packaged identity,
+  the Start-tile/taskbar image set, the `windows.comServer` extension resolving the shell
+  extension's CLSID to `ClickToSlideshow.ShellExtension.dll` via a surrogate host (no registry
+  writes), and `windows.fileExplorerContextMenus` binding that same CLSID to both `Type="*"`
+  and `Type="Directory"` selections. `Identity Name`/`Publisher` are placeholders (a fresh
+  self-signed-cert-style GUID, not a real Partner Center identity) pending the real name
+  reservation — same deferred-identity pattern `Img2PDF.Package` used, see that manifest's own
+  comment. `tools/generate-icons.py` (ported from `Img2PDF`'s script, geometry kept in lockstep
+  with `docs/icon-fanned-frames_1.svg`) generates the full Images/ asset set from one vector
+  definition: a fanned stack of three landscape frames on a teal (`#0F6E63`) tile, the front
+  frame carrying an amber (`#F2A03D`) foot band with a white play-triangle knockout.
 
 ## External Dependencies
 `Microsoft.Graphics.Win2D` 1.2.0 (frame compositing), `Microsoft.WindowsAppSDK` 2.3.1 (pinned —
@@ -331,12 +346,62 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     interface in the harness instead of `object`, after which `GetState` returned `ECS_ENABLED`
     correctly) — but it's recorded here because it demonstrates the catch-all's designed
     behavior firing on a real (if harness-side) failure, not just in theory.
-  - **Not yet verified:** the packaged-app fallback path in `GetAppExePath`/
-    `ActivatePackagedApp` (the MSIX sibling-folder layout and `IApplicationActivationManager`
-    activation) — no package exists until M7, so this pass only exercised the unpackaged/flat
-    layout. Explorer's own actual context-menu rendering of the registered verb (as opposed to
-    the underlying COM object, which is what this pass verified) was not independently
-    confirmed — spec §4.1 itself expects it to surface only under "Show more options" pending
-    M7's manifest registration, so this may simply require the same kind of UI Automation
-    persistence that worked for M2-M5's WinUI3 controls, applied to Explorer's own (differently-
-    structured) menu instead; flagged as a gap rather than assumed either way.
+  - **Was not yet verified at M6 time, now resolved by M7:** the packaged-app fallback path in
+    `GetAppExePath`/`ActivatePackagedApp` (the MSIX sibling-folder layout) — no package existed
+    until M7. See the M7 entry below for what packaged deployment actually confirmed. Explorer's
+    own live rendering of the registered verb in its context menu remains unconfirmed — see M7.
+- **M7 (MSIX packaging, `ClickToSlideshow.Package`) built and verified via a real deploy
+  (2026-09-04).** Ported the wapproj/manifest shape from `Img2PDF.Package`; both Debug and
+  Release build clean (`MSBuild.exe`, not `dotnet build` — the wapproj target). Icon set
+  generated by `tools/generate-icons.py` against `docs/icon-fanned-frames_1.svg`'s design (see
+  Key Files); the exe/window icon (`AppWindow.SetIcon`, ported from `Img2PDF.App`'s
+  `MainWindow.xaml.cs` pattern) was wired into `.App` at the same time since it shares the
+  `Assets\*.ico` mechanism with the package's own icon set.
+  - **Real bug caught by independent `slop-review`, not by the visual spot-check that preceded
+    it:** the script's first version copied the SVG's literal `rotate(-15 ...)`/
+    `rotate(-7.5 ...)` angle values straight into PIL's `Image.rotate()`, but SVG and PIL use
+    opposite sign conventions for the same visual rotation (SVG positive = clockwise, since its
+    y-axis points down; PIL positive = counter-clockwise) — mirroring the ghost frames' fan
+    direction from the documented design. Confirmed empirically (rotating a marker pixel both
+    ways and comparing against the SVG's own rotation matrix applied to the same test point)
+    before fixing, then fixed by flipping to positive angles and regenerating every asset.
+  - **Verified via the loose-registration deploy trick** (`Add-AppxPackage -Register` against
+    the wapproj's loose build output `AppxManifest.xml`, not the `.msix` itself — no signing
+    cert needed, same mechanism Visual Studio's own F5 deploy uses): the package registered
+    with a real identity (`Get-AppxPackage` showed a genuine `PackageFullName`/
+    `PackageFamilyName`), and launching it via `shell:AppsFolder\<PackageFamilyName>!App`
+    produced a real running `ClickToSlideshow.App` process with the correct window title —
+    confirming WinUI3/WindowsAppRuntime activation genuinely works through the packaged
+    identity, not just unpackaged (`WindowsAppSDKSelfContained=false`'s packaged-vs-unpackaged
+    branch was exactly the thing M6 flagged as unverified). Closed gracefully
+    (`CloseMainWindow`, not a force-kill — see the `dont-force-kill-winappsdk-processes`
+    memory) and unregistered afterward with no residue.
+  - **Not verified: Explorer's own live context menu actually showing "Create slideshow"
+    once package-registered.** An attempt to check this via a real right-click (using UI
+    Automation to get the file list-item's actual on-screen bounds, not a blind pixel guess —
+    the earlier M6 lesson) was blocked by the coding environment's own auto-mode safety
+    classifier as live-desktop input simulation, and that block was not worked around. The
+    manifest's `windows.fileExplorerContextMenus` extension is Microsoft's documented mechanism
+    for exactly this (main-menu placement, unlike the HKCU classic-verb registration M6 used,
+    which spec §4.1 expects to surface only under "Show more options"), and the package is
+    confirmed correctly registered with that extension declared — but the actual rendered
+    Explorer menu was not independently seen. Left open rather than assumed either way; would
+    need either explicit user approval for simulated input, or the user checking by hand.
+  - **Not done, deliberately: generating the real self-signed dev cert** (`New-SelfSignedCertificate`,
+    then import into `LocalMachine\TrustedPeople`). The loose-registration trick above verifies a
+    packaged deploy works without one, and generating a cert plus writing to the machine's
+    trust store is a system-wide change beyond this pass's scope — left for whenever real
+    signed-install testing or submission prep is needed, following the same process
+    `Img2PDF`'s own CLAUDE.md documents.
+  - **`Identity Name`/`Publisher` in `Package.appxmanifest` are placeholders**, not a real
+    Partner Center reservation — see the Key Files entry above. Must be replaced (and the dev
+    cert regenerated to match) before any real submission; `docs/store/clickto-slideshow-listing.md`
+    already reserves the product name `ClickTo: Slideshow` in Partner Center language, but the
+    manifest identity itself hasn't been through that flow yet.
+  - **A build-order gotcha worth knowing:** a plain `dotnet build`/`dotnet restore` on `.App`
+    without `-r win-x64` regenerates `.Core`'s `obj/project.assets.json` *without* the
+    `net8.0-windows10.0.19041/win-x64` restore target the wapproj's publish-profile build
+    requires, which then fails the wapproj build with `NETSDK1047` even though `.App`/`.Core`
+    build individually just fine. Fix: `dotnet restore src/ClickToSlideshow.App/ClickToSlideshow.App.csproj -r win-x64`
+    before invoking `MSBuild.exe` on the wapproj, any time `.App`/`.Core` were rebuilt in
+    between via plain `dotnet build`.

@@ -23,3 +23,7 @@ BundleArtifacts/
 # OS
 Thumbs.db
 .DS_Store
+
+# Python (tools/generate-icons.py)
+__pycache__/
+*.pyc

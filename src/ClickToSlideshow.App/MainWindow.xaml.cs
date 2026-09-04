@@ -49,8 +49,8 @@ public sealed partial class MainWindow : Window
     }
 
     // --list/--skipped launch path (App.xaml.cs) — an explicit file selection rather than a whole
-    // folder, the eventual M6 shell-extension contract. skippedNames are files the selection
-    // included but the (future) shell extension excluded as unsupported.
+    // folder, the real M6 shell-extension contract. skippedNames are files the selection
+    // included but the shell extension excluded as unsupported.
     public MainWindow(IReadOnlyList<string> filePaths, IReadOnlyList<string> skippedNames)
     {
         ViewModel = InitializeCommon();
@@ -75,6 +75,14 @@ public sealed partial class MainWindow : Window
         // this app), so mirror it into DWM explicitly, and again on ActualThemeChanged in case
         // the user flips Windows' theme while the app is running.
         IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+
+        // Package.appxmanifest's Square44x44Logo only covers the Start tile/pinned-shortcut
+        // icon and (when packaged) the taskbar — the running window's own titlebar icon needs
+        // this explicit call regardless of packaging state, or it falls back to WinUI's
+        // generic default icon.
+        Microsoft.UI.WindowId windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+        Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId).SetIcon("Assets\\ClickToSlideshow.ico");
+
         ApplyTitleBarTheme(hwnd, RootGrid.ActualTheme == ElementTheme.Dark);
         RootGrid.ActualThemeChanged += (sender, _) =>
             ApplyTitleBarTheme(hwnd, ((FrameworkElement)sender).ActualTheme == ElementTheme.Dark);
