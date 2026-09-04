@@ -56,10 +56,10 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         // Unpackaged app — command-line args come through Environment, not LaunchActivatedEventArgs.
-        // args[0] is the exe path. The eventual shell extension's launch contract (M6) is
-        // `--list <path> [--skipped <path>]`, the same .list temp-file IPC M1's Cli already uses;
-        // the bare single-folder-path form is this milestone's actual dev-launch path, since no
-        // shell extension exists yet to produce a combined image+audio list.
+        // args[0] is the exe path. `--list <path> [--skipped <path>]` is the real shell
+        // extension's launch contract (M6), the same .list temp-file IPC M1's Cli already uses;
+        // the bare single-folder-path form is a dev-launch convenience for running the app
+        // directly (e.g. `dotnet run`) without going through the shell extension.
         string[] cmdArgs = Environment.GetCommandLineArgs();
 
         string? listPath = FindArgValue(cmdArgs, "--list");

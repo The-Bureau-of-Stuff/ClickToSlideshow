@@ -3,20 +3,22 @@
 ## Overview
 M1 (core render engine, `ClickToSlideshow.Cli`), M2 (WinUI 3 editor shell,
 `ClickToSlideshow.App`), M3 (fullscreen playback, same `.App` project), M4 (save flows: MP4
-and project JSON), and M5 (PPTX writer) are all built — see `docs/clickto-slideshow-spec.md` and
-`docs/clickto-slideshow-decisions.md` for the full design. M5 is built and **confirmed against
-real PowerPoint** (2026-09-03) — see Known Issues for two real bugs that verification caught
-(neither would have been caught by `OpenXmlValidator` or the round-trip test alone) and one
-remaining minor gap.
+and project JSON), M5 (PPTX writer), and M6 (shell extension) are all built — see
+`docs/clickto-slideshow-spec.md` and `docs/clickto-slideshow-decisions.md` for the full design.
+M5 is built and **confirmed against real PowerPoint** (2026-09-03) — see Known Issues for two
+real bugs that verification caught (neither would have been caught by `OpenXmlValidator` or the
+round-trip test alone) and one remaining minor gap. M6 is built and **verified end-to-end**
+(2026-09-04) via direct COM instantiation of the registered `IExplorerCommand` (`GetTitle`,
+`GetState`, `Invoke`), confirming the real launch pipeline through to the app loading the file.
 
 ## Architecture
-Three of five planned projects exist: `ClickToSlideshow.Core` (timeline model, frame composer,
+Four of five planned projects exist: `ClickToSlideshow.Core` (timeline model, frame composer,
 transitions, MP4 renderer, audio muxer, PPTX writer/reader, live-playback support),
-`ClickToSlideshow.Cli` (headless render, no UI), and `ClickToSlideshow.App` (WinUI 3 editor
-shell + fullscreen player), plus `ClickToSlideshow.Core.Tests` and `ClickToSlideshow.App.Tests`
-(xunit).
-`.ShellExtension`/`.Package` are not started — see the spec §3 and CLAUDE.md's Build section for
-the full planned layout. `.App` is ported from `Img2PDF.App`'s `MainWindow`/`MainViewModel`
+`ClickToSlideshow.Cli` (headless render, no UI), `ClickToSlideshow.App` (WinUI 3 editor shell +
+fullscreen player), and `ClickToSlideshow.ShellExtension` (native C++/WRL `IExplorerCommand`),
+plus `ClickToSlideshow.Core.Tests` and `ClickToSlideshow.App.Tests` (xunit).
+`.Package` is not started — see the spec §3 and CLAUDE.md's Build section for the full planned
+layout. `.App` is ported from `Img2PDF.App`'s `MainWindow`/`MainViewModel`
 (CommunityToolkit.Mvvm, unpackaged `WindowsPackageType=None`, same `WindowsAppSDKSelfContained=false`
 pairing as `.Cli`/M0), with Slide/AudioTrack-specific pieces (duration badges, transition
 glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`PlayerViewModel`
@@ -97,9 +99,9 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   fields (thumbnail, loading/error state, selection) stay local.
 - `src/ClickToSlideshow.App/MainWindow.xaml(.cs)` — the single editor window: toolbar, options
   expander, slide `GridView`, audio strip, runtime bar, preview overlay.
-- `src/ClickToSlideshow.App/App.xaml.cs` — unpackaged launch: `--list`/`--skipped` (the future
-  M6 shell-extension contract) or a positional folder path (this milestone's actual dev-launch
-  path, since no shell extension exists yet).
+- `src/ClickToSlideshow.App/App.xaml.cs` — unpackaged launch: `--list`/`--skipped` (the M6
+  shell-extension contract, now real) or a positional folder path (the pre-M6 dev-launch path,
+  still used directly by `dotnet run`).
 - `src/ClickToSlideshow.App/ViewModels/PlayerViewModel.cs` (M3) — owns the fullscreen player's
   wall clock (a manually seekable, pausable `Stopwatch` — deliberately not driven off
   `MediaPlayer.PlaybackSession.Position`, since audio must track the frame clock per spec §4.7,
@@ -116,6 +118,17 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   `Image`, driven by a `DispatcherTimer` throttled to the spec's 30fps target rather than
   uncapped `CompositionTarget.Rendering` — see Known Issues for the unverified performance
   caveat this carries.
+- `src/ClickToSlideshow.ShellExtension/ExplorerCommand.cpp` (M6) — `IExplorerCommand` (WRL,
+  ported ~95% from `Img2PDF.ShellExtension` per the decisions doc's reuse table): fixed title
+  "Create slideshow" for any selection count (spec §4.1, no per-count variant), `GetState`
+  gated on `SupportedExtensions.h`'s combined image+audio table (16 extensions — the extension
+  never classifies image-vs-audio itself, only visibility; the App owns classification, per
+  spec §4.1's own reasoning against duplicating the audio table into C++), non-recursive folder
+  expansion, and the same `%LOCALAPPDATA%\Temp\ClickToSlideshow\{guid}.list`/`.skipped`
+  temp-file IPC (never paths on the command line — 300-photo selections are the normal case).
+  New CLSID (`{C9E2689D-69D4-4A4F-85B0-9F7CFA6F3726}`), registered per-user under
+  `AllFilesystemObjects\shell\ClickToSlideshow` (HKCU, `regsvr32`, no admin — dev/test only
+  until M7's MSIX manifest registration exists).
 
 ## External Dependencies
 `Microsoft.Graphics.Win2D` 1.2.0 (frame compositing), `Microsoft.WindowsAppSDK` 2.3.1 (pinned —
@@ -281,3 +294,49 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     elsewhere in this app per M2's Known Issues) are decoded and re-encoded to PNG before
     embedding; jpg/png/gif/bmp/tif pass through as the original bytes untouched. Not
     independently re-verified against real PowerPoint this pass (the demo deck used only jpg).
+- **M6 (shell extension, `ClickToSlideshow.ShellExtension`) built and verified (2026-09-04).**
+  Ported from `Img2PDF.ShellExtension` per the decisions doc's reuse table (~95%: new CLSID,
+  exe name, fixed title, combined image+audio extension table). Both Debug and Release build
+  clean with `WarningLevel4`/`SDLCheck`, no new warnings.
+  - **Verified via direct COM instantiation, not through Explorer's UI** — `CoCreateInstance`
+    of the registered CLSID from a small throwaway harness, then calling `GetTitle`/`GetState`/
+    `Invoke` against a real `IShellItemArray` built from an actual test file. Confirmed:
+    `GetTitle` returns "Create slideshow"; `GetState` returns `ECS_ENABLED` for a supported
+    image; `Invoke` returns `S_OK` and genuinely launches `ClickToSlideshow.App.exe` with the
+    `--list` temp-file argument, which the app then reads and loads into the grid (screenshot-
+    confirmed: the test image appeared as slide 1). This exercises the exact same code path
+    Explorer would use — `CoCreateInstance` → the three `IExplorerCommand` methods — without
+    depending on Explorer's own context-menu UI, which turned out to be a much less reliable
+    verification surface (see below).
+  - **Abandoned as a verification method: driving Explorer's actual right-click menu via UI
+    Automation/simulated mouse input.** After registering the extension per-user (HKCU,
+    `regsvr32`) and restarting `explorer.exe` (required — Explorer caches its verb list at
+    startup and does not pick up a newly-registered `AllFilesystemObjects\shell` entry without
+    a restart), the item still didn't appear in repeated screenshots of the context menu.
+    Blind pixel-offset clicking to reach "Show more options" then landed on an unrelated window
+    (this session's own VS Code) once the earlier menu had already closed — confirmed harmless
+    (no keystrokes sent, just a stray click) but confirmed the technique itself was unsound for
+    this desktop. The direct-COM approach above replaced it entirely and is the more rigorous
+    test regardless: it exercises the actual compiled logic (`GetSelectedPaths`,
+    `IsSupportedExtension`, `IsUsableSelection`, the temp-file writer, `ShellExecuteW`) rather
+    than depending on a specific Explorer build/theme/third-party shell customization actually
+    rendering the merged verb list a given way.
+  - **Real bug caught only by this direct-COM test, not by code review:** the test harness's
+    first version marshaled the `IShellItemArray*` parameter as a bare `object` across the
+    P/Invoke boundary, which .NET interop resolves to an `IDispatch` pointer rather than the
+    real interface — `items->GetCount()` inside `GetSelectedPaths` returned `E_NOTIMPL`, caught
+    by `GetState`'s own catch-all and silently degraded to `ECS_HIDDEN`, exactly the "any
+    failure hides the item" design spec §10 asks for. This was a bug in the *test harness*, not
+    the shipped C++ (confirmed by declaring `IShellItemArray` as a proper `[ComImport]`
+    interface in the harness instead of `object`, after which `GetState` returned `ECS_ENABLED`
+    correctly) — but it's recorded here because it demonstrates the catch-all's designed
+    behavior firing on a real (if harness-side) failure, not just in theory.
+  - **Not yet verified:** the packaged-app fallback path in `GetAppExePath`/
+    `ActivatePackagedApp` (the MSIX sibling-folder layout and `IApplicationActivationManager`
+    activation) — no package exists until M7, so this pass only exercised the unpackaged/flat
+    layout. Explorer's own actual context-menu rendering of the registered verb (as opposed to
+    the underlying COM object, which is what this pass verified) was not independently
+    confirmed — spec §4.1 itself expects it to surface only under "Show more options" pending
+    M7's manifest registration, so this may simply require the same kind of UI Automation
+    persistence that worked for M2-M5's WinUI3 controls, applied to Explorer's own (differently-
+    structured) menu instead; flagged as a gap rather than assumed either way.
