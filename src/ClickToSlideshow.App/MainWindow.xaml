@@ -11,6 +11,14 @@
             <converters:SlideCountConverter x:Key="SlideCount"/>
             <converters:DurationBadgeConverter x:Key="DurationBadge"/>
             <converters:TransitionGlyphConverter x:Key="TransitionGlyph"/>
+            <Style x:Key="BackgroundColorSwatchButtonStyle" TargetType="Button">
+                <Setter Property="Width" Value="22"/>
+                <Setter Property="Height" Value="22"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="CornerRadius" Value="11"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource AppPanelBorderBrush}"/>
+            </Style>
         </Grid.Resources>
 
         <Grid>
@@ -172,14 +180,33 @@
                         </StackPanel>
                         <StackPanel Spacing="4">
                             <TextBlock x:Uid="BackgroundColorLabel"/>
-                            <ColorPicker
-                                ColorSpectrumShape="Ring"
-                                IsMoreButtonVisible="False"
-                                IsColorSliderVisible="False"
-                                IsColorChannelTextInputVisible="False"
-                                IsHexInputVisible="False"
-                                IsAlphaEnabled="False"
-                                Color="{x:Bind ViewModel.BackgroundColor, Mode=TwoWay}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Button x:Uid="BackgroundColorSwatchBlack" Tag="#FF000000" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchWhite" Tag="#FFFFFFFF" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchGray" Tag="#FF808080" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchRed" Tag="#FFE81123" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchOrange" Tag="#FFF7630C" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchYellow" Tag="#FFFFD400" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchGreen" Tag="#FF107C10" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchTeal" Tag="#FF00B7C3" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchBlue" Tag="#FF0078D4" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchPurple" Tag="#FF881798" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="MoreColorsButton" Background="Transparent" Style="{StaticResource BackgroundColorSwatchButtonStyle}">
+                                    <FontIcon Glyph="&#xE712;" FontSize="12"/>
+                                    <Button.Flyout>
+                                        <Flyout Placement="Bottom">
+                                            <ColorPicker
+                                                ColorSpectrumShape="Ring"
+                                                IsMoreButtonVisible="False"
+                                                IsColorSliderVisible="False"
+                                                IsColorChannelTextInputVisible="False"
+                                                IsHexInputVisible="False"
+                                                IsAlphaEnabled="False"
+                                                Color="{x:Bind ViewModel.BackgroundColor, Mode=TwoWay}"/>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </StackPanel>
                         </StackPanel>
                     </StackPanel>
                 </Border>

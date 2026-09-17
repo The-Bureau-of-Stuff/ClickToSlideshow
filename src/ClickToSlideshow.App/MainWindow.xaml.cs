@@ -565,6 +565,20 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    // Swatch buttons carry their colour as a "#AARRGGBB" Tag (ColorHex's format, shared with
+    // project-JSON) rather than a bound Color object — x:Bind can't convert a Tag to
+    // Windows.UI.Color without a converter, and these ten values never change at runtime. The
+    // Tag is the single source of truth for both the fill (set here) and the click handler below
+    // — no separate hex literal on Background to drift out of sync with it.
+    private void BackgroundColorSwatch_Loaded(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        button.Background = new SolidColorBrush(ColorHex.Parse((string)button.Tag));
+    }
+
+    private void BackgroundColorSwatch_Click(object sender, RoutedEventArgs e) =>
+        ViewModel.BackgroundColor = ColorHex.Parse((string)((Button)sender).Tag);
+
     private void AudioMatchCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ViewModel is not null)

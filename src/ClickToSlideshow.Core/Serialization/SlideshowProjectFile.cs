@@ -87,7 +87,7 @@ public static class SlideshowProjectFile
             TransitionMs = project.TransitionMs,
             Resolution = project.Resolution,
             FitMode = project.FitMode,
-            BackgroundColor = ToHex(project.BackgroundColor),
+            BackgroundColor = ColorHex.Format(project.BackgroundColor),
             AudioMatch = project.AudioMatch,
         };
 
@@ -131,7 +131,7 @@ public static class SlideshowProjectFile
             TransitionMs = dto.TransitionMs,
             Resolution = dto.Resolution,
             FitMode = dto.FitMode,
-            BackgroundColor = FromHex(dto.BackgroundColor),
+            BackgroundColor = ColorHex.Parse(dto.BackgroundColor),
             AudioMatch = dto.AudioMatch,
         };
     }
@@ -141,16 +141,6 @@ public static class SlideshowProjectFile
     // via the same decode pipeline that already reports a codec-missing file).
     private static string ResolvePath(string baseDirectory, string storedPath) =>
         Path.IsPathRooted(storedPath) ? storedPath : Path.GetFullPath(Path.Combine(baseDirectory, storedPath));
-
-    private static string ToHex(Color color) => $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
-
-    private static Color FromHex(string hex) => new()
-    {
-        A = Convert.ToByte(hex.Substring(1, 2), 16),
-        R = Convert.ToByte(hex.Substring(3, 2), 16),
-        G = Convert.ToByte(hex.Substring(5, 2), 16),
-        B = Convert.ToByte(hex.Substring(7, 2), 16),
-    };
 
     private sealed class ProjectDto
     {

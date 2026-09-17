@@ -49,6 +49,28 @@
   <data name="FitModeFitItem.Content" xml:space="preserve"><value>Fit (letterbox)</value></data>
   <data name="FitModeFillItem.Content" xml:space="preserve"><value>Fill (crop)</value></data>
   <data name="BackgroundColorLabel.Text" xml:space="preserve"><value>Background colour</value></data>
+  <data name="BackgroundColorSwatchBlack.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Black</value></data>
+  <data name="BackgroundColorSwatchBlack.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Black</value></data>
+  <data name="BackgroundColorSwatchWhite.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>White</value></data>
+  <data name="BackgroundColorSwatchWhite.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>White</value></data>
+  <data name="BackgroundColorSwatchGray.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Gray</value></data>
+  <data name="BackgroundColorSwatchGray.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Gray</value></data>
+  <data name="BackgroundColorSwatchRed.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Red</value></data>
+  <data name="BackgroundColorSwatchRed.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Red</value></data>
+  <data name="BackgroundColorSwatchOrange.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Orange</value></data>
+  <data name="BackgroundColorSwatchOrange.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Orange</value></data>
+  <data name="BackgroundColorSwatchYellow.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Yellow</value></data>
+  <data name="BackgroundColorSwatchYellow.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Yellow</value></data>
+  <data name="BackgroundColorSwatchGreen.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Green</value></data>
+  <data name="BackgroundColorSwatchGreen.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Green</value></data>
+  <data name="BackgroundColorSwatchTeal.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Teal</value></data>
+  <data name="BackgroundColorSwatchTeal.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Teal</value></data>
+  <data name="BackgroundColorSwatchBlue.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Blue</value></data>
+  <data name="BackgroundColorSwatchBlue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Blue</value></data>
+  <data name="BackgroundColorSwatchPurple.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Purple</value></data>
+  <data name="BackgroundColorSwatchPurple.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Purple</value></data>
+  <data name="MoreColorsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Custom colour&#8230;</value></data>
+  <data name="MoreColorsButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Custom colour</value></data>
 
   <data name="PlayButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Play</value></data>
   <data name="PlayButtonText.Text" xml:space="preserve"><value>Play</value></data>
