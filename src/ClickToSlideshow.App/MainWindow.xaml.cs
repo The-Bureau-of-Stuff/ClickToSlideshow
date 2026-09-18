@@ -716,8 +716,7 @@ public sealed partial class MainWindow : Window
     private async void AddAudioButton_Click(object sender, RoutedEventArgs e)
     {
         IReadOnlyList<StorageFile> files = await PickMultipleFilesAsync(
-            PickerViewMode.List, PickerLocationId.MusicLibrary, "AddAudioFolder",
-            [".mp3", ".wav", ".flac", ".m4a", ".aac", ".wma"]);
+            PickerViewMode.List, PickerLocationId.MusicLibrary, "AddAudioFolder", MainViewModel.SupportedAudioExtensions);
         if (files.Count > 0)
         {
             await ViewModel.AddAudioTracksAsync(files.Select(f => f.Path).ToList());

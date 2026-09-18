@@ -39,7 +39,7 @@ public partial class MainViewModel : ObservableObject
     // excluded — confirmed by BackgroundAudioTrack failing outright (MF_E_UNSUPPORTED_BYTESTREAM_TYPE)
     // that there's no in-box Vorbis/Opus decoder; those need the runtime codec-availability probe
     // §4.4 also describes (same pattern as WebP/AVIF/HEIF images), not yet built for audio.
-    private static readonly string[] SupportedAudioExtensions = [".mp3", ".wav", ".flac", ".m4a", ".aac", ".wma"];
+    internal static readonly string[] SupportedAudioExtensions = [".mp3", ".wav", ".flac", ".m4a", ".aac", ".wma"];
 
     private const int MaxConcurrentThumbnailLoads = 4;
 

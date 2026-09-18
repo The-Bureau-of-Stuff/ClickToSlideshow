@@ -124,9 +124,10 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
 - `src/ClickToSlideshow.ShellExtension/ExplorerCommand.cpp` (M6) — `IExplorerCommand` (WRL,
   ported ~95% from `Img2PDF.ShellExtension` per the decisions doc's reuse table): fixed title
   "Create slideshow" for any selection count (spec §4.1, no per-count variant), `GetState`
-  gated on `SupportedExtensions.h`'s combined image+audio table (16 extensions — the extension
-  never classifies image-vs-audio itself, only visibility; the App owns classification, per
-  spec §4.1's own reasoning against duplicating the audio table into C++), non-recursive folder
+  gated on `SupportedExtensions.h`'s combined image+audio table (kept in lockstep with
+  `MainViewModel.SupportedImageExtensions`/`SupportedAudioExtensions` — the extension never
+  classifies image-vs-audio itself, only visibility; the App owns classification, per spec
+  §4.1's own reasoning against duplicating the audio table into C++), non-recursive folder
   expansion, and the same `%LOCALAPPDATA%\Temp\ClickToSlideshow\{guid}.list`/`.skipped`
   temp-file IPC (never paths on the command line — 300-photo selections are the normal case).
   New CLSID (`{C9E2689D-69D4-4A4F-85B0-9F7CFA6F3726}`), registered per-user under
