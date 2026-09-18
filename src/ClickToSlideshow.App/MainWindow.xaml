@@ -647,7 +647,10 @@
         <!-- MIT requires the copyright/permission notice be included with distributed copies of
              the software; the packages below all ship compiled into this app (or its shell
              extension). Attribution text is fixed (only AppVersionText is data-bound), so it's
-             plain literal content rather than anything sourced from a converter or resource. -->
+             plain literal content rather than anything sourced from a converter or resource.
+             Win2D's own nuspec licenseUrl is a dead 2014 WebPI EULA link (stale metadata predating
+             NuGet's SPDX `license` field) — confirmed MIT via the project's actual LICENSE.txt at
+             github.com/microsoft/Win2D before listing it here as MIT rather than skipping it. -->
         <ContentDialog
             x:Name="AboutDialog"
             x:Uid="AboutDialog"
@@ -672,6 +675,8 @@
 
                     <TextBlock Text="Third-party software" FontWeight="SemiBold"/>
                     <TextBlock TextWrapping="Wrap" FontSize="12">
+                        Win2D — Copyright (c) Microsoft Corporation. All rights reserved.
+                        <LineBreak/>
                         DocumentFormat.OpenXml — Copyright © Microsoft Corporation. All rights reserved.
                         <LineBreak/>
                         CommunityToolkit.Mvvm — Copyright © .NET Foundation and Contributors
