@@ -32,9 +32,14 @@ public partial class MainViewModel : ObservableObject
     internal static readonly string[] SupportedImageExtensions =
         [".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".tif", ".tiff", ".jxr", ".wdp", ".webp", ".avif", ".heic", ".heif"];
 
-    // §4.4's natively-handled tier only. .m4a/.aac/.wma/.ogg/.opus need a MediaTranscoder import
-    // pass MediaCompositionAudioMuxer doesn't have yet — deferred, not silently supported wrong.
-    private static readonly string[] SupportedAudioExtensions = [".mp3", ".wav", ".flac"];
+    // §4.4 lists .m4a/.aac/.wma as needing a MediaTranscoder transcode-on-import pass before
+    // BackgroundAudioTrack (the muxer's API) would accept them — verified against real files that
+    // this isn't true: BackgroundAudioTrack.CreateFromFileAsync already accepts all three directly
+    // via Media Foundation's in-box AAC/WMA decoders, no pre-transcode needed. .ogg/.opus are still
+    // excluded — confirmed by BackgroundAudioTrack failing outright (MF_E_UNSUPPORTED_BYTESTREAM_TYPE)
+    // that there's no in-box Vorbis/Opus decoder; those need the runtime codec-availability probe
+    // §4.4 also describes (same pattern as WebP/AVIF/HEIF images), not yet built for audio.
+    private static readonly string[] SupportedAudioExtensions = [".mp3", ".wav", ".flac", ".m4a", ".aac", ".wma"];
 
     private const int MaxConcurrentThumbnailLoads = 4;
 
@@ -733,6 +738,7 @@ public partial class MainViewModel : ObservableObject
     // StopPreview first — a track preview and the real Play button must never overlap.
     private MediaPlayer? _previewPlayer;
     private AudioTrackItem? _previewingTrack;
+    private DispatcherQueueTimer? _previewProgressTimer;
 
     public void TogglePreview(AudioTrackItem item)
     {
@@ -750,6 +756,9 @@ public partial class MainViewModel : ObservableObject
 
         _previewingTrack = item;
         item.IsPlaying = true;
+
+        _previewProgressTimer ??= CreatePreviewProgressTimer();
+        _previewProgressTimer.Start();
     }
 
     public void StopPreview()
@@ -759,8 +768,10 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        _previewProgressTimer?.Stop();
         _previewPlayer?.Pause();
         _previewingTrack.IsPlaying = false;
+        _previewingTrack.PlaybackProgress = 0.0;
         _previewingTrack = null;
     }
 
@@ -773,6 +784,8 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        _previewProgressTimer?.Stop();
+        _previewProgressTimer = null;
         _previewPlayer.MediaEnded -= OnPreviewEnded;
         _previewPlayer.Dispose();
         _previewPlayer = null;
@@ -784,6 +797,28 @@ public partial class MainViewModel : ObservableObject
         var player = new MediaPlayer();
         player.MediaEnded += OnPreviewEnded;
         return player;
+    }
+
+    // 30fps, matching PlayerWindow's own DispatcherTimer throttle (M3) — polling PlaybackSession.Position
+    // rather than PositionChanged, which fires at whatever cadence the OS happens to raise it at, not a
+    // steady rate a moving indicator needs.
+    private DispatcherQueueTimer CreatePreviewProgressTimer()
+    {
+        DispatcherQueueTimer timer = _dispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(33);
+        timer.Tick += (_, _) => UpdatePreviewProgress();
+        return timer;
+    }
+
+    private void UpdatePreviewProgress()
+    {
+        if (_previewPlayer is null || _previewingTrack is null || _previewingTrack.DurationMs <= 0)
+        {
+            return;
+        }
+
+        double fraction = _previewPlayer.PlaybackSession.Position.TotalMilliseconds / _previewingTrack.DurationMs;
+        _previewingTrack.PlaybackProgress = Math.Clamp(fraction, 0.0, 1.0);
     }
 
     // Fires on a WinRT callback thread, not the UI thread (same caveat PlayerViewModel's own

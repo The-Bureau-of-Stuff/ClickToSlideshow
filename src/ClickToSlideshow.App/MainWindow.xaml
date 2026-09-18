@@ -12,6 +12,7 @@
             <converters:DurationBadgeConverter x:Key="DurationBadge"/>
             <converters:TransitionGlyphConverter x:Key="TransitionGlyph"/>
             <converters:PlayPauseGlyphConverter x:Key="PlayPauseGlyph"/>
+            <converters:PlaybackProgressToIndicatorMarginConverter x:Key="PlaybackProgressToIndicatorMargin"/>
             <Style x:Key="BackgroundColorSwatchButtonStyle" TargetType="Button">
                 <Setter Property="Width" Value="22"/>
                 <Setter Property="Height" Value="22"/>
@@ -646,6 +647,19 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
+
+                                                <!-- Position indicator (brief follow-up) — overlaid in the same cell as the
+                                                     waveform ItemsControl above, both left-aligned so their origins coincide.
+                                                     Margin comes from PlaybackProgress via a fixed waveform-width constant
+                                                     rather than measuring the live control (see AudioTrackItem.WaveformWidth). -->
+                                                <Rectangle
+                                                    Grid.Column="4"
+                                                    Width="2" Height="28"
+                                                    RadiusX="1" RadiusY="1"
+                                                    Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                                                    HorizontalAlignment="Left"
+                                                    Margin="{Binding PlaybackProgress, Converter={StaticResource PlaybackProgressToIndicatorMargin}}"
+                                                    Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVisibility}}"/>
 
                                                 <TextBlock
                                                     Grid.Column="5"

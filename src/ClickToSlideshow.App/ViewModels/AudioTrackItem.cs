@@ -44,6 +44,22 @@ public partial class AudioTrackItem : ObservableObject
     [ObservableProperty]
     private bool _isPlaying;
 
+    // 0..1 fraction through the preview, polled from MediaPlayer.PlaybackSession.Position by
+    // MainViewModel's preview-progress timer — same reason PlayerWindow (M3) polls on a timer
+    // rather than using PositionChanged: a smooth moving indicator needs a steady sample rate,
+    // not whatever cadence the OS happens to raise position events at. Reset to 0 on stop, not
+    // left wherever playback happened to end, so replaying always starts the indicator fresh.
+    [ObservableProperty]
+    private double _playbackProgress;
+
+    // Fixed pixel width of the rendered waveform (PeakBucketCount bars at the XAML template's own
+    // Rectangle Width="2"/StackPanel Spacing="1" in MainWindow.xaml) — lets the position indicator
+    // compute its own offset from PlaybackProgress without measuring the live-rendered control.
+    // Keep in sync with the XAML values if either changes.
+    private const double WaveformBarWidth = 2.0;
+    private const double WaveformBarSpacing = 1.0;
+    public const double WaveformWidth = (PeakBucketCount * WaveformBarWidth) + ((PeakBucketCount - 1) * WaveformBarSpacing);
+
     // Starts as a flat placeholder (never null) so the card always has something to render
     // immediately; MainViewModel swaps in the real decode result once AudioPeakExtractor
     // finishes, off the UI thread. A flat placeholder is not a "flag" the template branches on —

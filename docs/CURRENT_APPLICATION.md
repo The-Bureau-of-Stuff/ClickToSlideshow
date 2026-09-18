@@ -190,10 +190,26 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
   - **No Play/Save UI in M2.** Play is M3, Save (MP4/PPTX/JSON) is M4 — each independently
     runnable per spec §6. `MainViewModel` has no `SaveAsync`; that lands with M4's save-progress
     UI (reusing `Img2PDF.App`'s existing pattern, per the decisions doc's reuse table).
-  - **Audio strip supports only natively-handled formats** (`.mp3`/`.wav`/`.flac`, matching what
-    `MediaCompositionAudioMuxer` already consumes). `.m4a`/`.aac`/`.wma`/`.ogg`/`.opus` need a
-    `MediaTranscoder` import pass that doesn't exist in Core yet — files with those extensions
-    are silently not picked up by a folder load (same as any other unsupported extension).
+  - **Audio strip supports `.mp3`/`.wav`/`.flac`/`.m4a`/`.aac`/`.wma`** (2026-09-19: extended
+    from the original `.mp3`/`.wav`/`.flac`-only tier — spec §4.4's claim that `.m4a`/`.aac`/`.wma`
+    need a `MediaTranscoder` transcode-on-import pass before `MediaCompositionAudioMuxer` would
+    accept them was verified false against real files; `BackgroundAudioTrack.CreateFromFileAsync`
+    already accepts all three directly via Media Foundation's in-box AAC/WMA decoders). `.ogg`/
+    `.opus` remain unsupported for a real reason: confirmed no in-box Vorbis/Opus decoder
+    (`BackgroundAudioTrack` fails outright, `MF_E_UNSUPPORTED_BYTESTREAM_TYPE`) — those still need
+    the runtime codec-availability probe §4.4 describes (same pattern as WebP/AVIF/HEIF images),
+    not yet built for audio.
+  - **Real bug found and fixed while verifying the above (2026-09-19):** `AudioPeakExtractor`'s
+    waveform generation was silently broken for *every* compressed source format, `.mp3` included
+    — not a new-format gap at all. `MediaEncodingProfile.CreateWav(AudioEncodingQuality.Auto)`
+    fails `MediaTranscoder.PrepareFileTranscodeAsync` (`CanTranscode=false`, `FailureReason=Unknown`)
+    whenever the source isn't already WAV, because WAV has no inherent quality tier for `Auto` to
+    match against a lossy input. The code never checked `CanTranscode` before calling
+    `TranscodeAsync()`, which is what turned a clean "unsupported" signal into an opaque
+    `NullReferenceException` several frames deep in the WinRT projection layer instead of a
+    logged failure reason. Fixed by using a fixed `AudioEncodingQuality.High` and checking
+    `CanTranscode` first. Confirmed via the real running app's own log (zero warnings) and a
+    screenshot showing real peak data, not the flat placeholder, for all six formats.
   - Also out of scope for this pass, for the same reason RAW is excluded from
     `MainViewModel.SupportedImageExtensions` (§5's thumbnail-concurrency policy is per-format,
     not yet built): RAW image extensions. HEIC/HEIF/WEBP/AVIF *are* included in the supported

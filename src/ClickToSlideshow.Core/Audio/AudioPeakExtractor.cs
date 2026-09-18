@@ -10,7 +10,7 @@ namespace ClickToSlideshow.Core.Audio;
 /// card's waveform (audio-section-brief.md §3.3). Transcodes to a temp PCM WAV via
 /// <see cref="MediaTranscoder"/> — the same WinRT media API family <see cref="Video.Mp4VideoRenderer"/>
 /// already uses — rather than a new decode dependency, since Windows' built-in codecs already
-/// handle wav/mp3/flac through it.
+/// handle any source format the app accepts through it.
 /// </summary>
 public static class AudioPeakExtractor
 {
@@ -25,9 +25,20 @@ public static class AudioPeakExtractor
             File.WriteAllBytes(tempWavPath, []);
             StorageFile tempFile = await StorageFile.GetFileFromPathAsync(tempWavPath);
 
-            MediaEncodingProfile profile = MediaEncodingProfile.CreateWav(AudioEncodingQuality.Auto);
+            // AudioEncodingQuality.Auto fails prepare (CanTranscode=false, FailureReason=Unknown) for
+            // any compressed source — confirmed against real mp3/m4a/aac/wma files, not assumed. WAV
+            // has no inherent quality tier for Auto to match against a lossy input; a fixed quality
+            // works for every source format tested. Only wav→wav (no real transcode needed) ever
+            // succeeded with Auto, which is what made this look format-specific before it was isolated.
+            MediaEncodingProfile profile = MediaEncodingProfile.CreateWav(AudioEncodingQuality.High);
             var transcoder = new MediaTranscoder();
             PrepareTranscodeResult prepareResult = await transcoder.PrepareFileTranscodeAsync(sourceFile, tempFile, profile);
+            if (!prepareResult.CanTranscode)
+            {
+                throw new InvalidOperationException(
+                    $"MediaTranscoder cannot prepare '{sourcePath}' for waveform extraction: {prepareResult.FailureReason}.");
+            }
+
             await prepareResult.TranscodeAsync().AsTask(cancellationToken);
 
             return ComputePeaksFromWav(File.ReadAllBytes(tempWavPath), bucketCount);
