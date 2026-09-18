@@ -9,6 +9,20 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls"/>
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- One per section header (audio-section-brief.md §3.10) — a filled accent circle
+                 with a glyph, ClickTo: PDF's own add affordance. Sized smaller than PDF's (~30px
+                 vs. its floating FAB) since this one sits level with header text rather than
+                 floating over empty space. -->
+            <Style x:Key="AddSectionButtonStyle" TargetType="Button">
+                <Setter Property="Width" Value="30"/>
+                <Setter Property="Height" Value="30"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="CornerRadius" Value="15"/>
+                <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
+                <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
+                <Setter Property="BorderThickness" Value="0"/>
+            </Style>
+
             <!-- Shared across MainWindow and PlayerWindow (M3) — a borderless/transparent icon
                  button used for overlay chrome in both. -->
             <Style x:Key="IconButtonStyle" TargetType="Button">
@@ -51,6 +65,10 @@
                     <SolidColorBrush x:Key="AppTileBorderBrush" Color="#545454"/>
                     <SolidColorBrush x:Key="AppThumbnailEdgeBrush" Color="#606060"/>
 
+                    <!-- Runtime footer's audio bar (audio-section-brief.md §4) — amber against the
+                         slideshow bar's accent blue, matching the brief's own mockup. -->
+                    <SolidColorBrush x:Key="AppAudioAccentBrush" Color="#FFB900"/>
+
                     <!-- Framework-key overrides, dark only — Light keeps the system default (that
                          table row is "framework default" for Light), so these two are intentionally
                          absent from the Light dictionary below rather than redefined there. -->
@@ -77,6 +95,23 @@
                     <StaticResource x:Key="ComboBoxBackgroundFocused" ResourceKey="AppControlBackgroundBrush"/>
                     <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="AppControlBorderBrush"/>
                     <StaticResource x:Key="ComboBoxBackgroundBorderBrushUnfocused" ResourceKey="AppControlBorderBrush"/>
+
+                    <!-- TextBox (and therefore NumberBox, which templates a TextBox internally for
+                         its editable part) has the same instance-property-ignored bug as ComboBox
+                         above, but only for its Focused visual state — an instance Background on a
+                         NumberBox renders fine at rest, then reverts to the framework's light-theme
+                         default the moment it's focused for editing. Confirmed via screenshot: the
+                         Options panel's duration fields looked correct until clicked into. -->
+                    <StaticResource x:Key="TextControlBackground" ResourceKey="AppControlBackgroundBrush"/>
+                    <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="AppControlBackgroundBrush"/>
+                    <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="AppControlBackgroundBrush"/>
+                    <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="AppControlBackgroundBrush"/>
+                    <StaticResource x:Key="TextControlForeground" ResourceKey="TextFillColorPrimaryBrush"/>
+                    <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush"/>
+                    <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="TextFillColorPrimaryBrush"/>
+                    <StaticResource x:Key="TextControlBorderBrush" ResourceKey="AppControlBorderBrush"/>
+                    <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="AppControlBorderBrush"/>
+                    <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="AppControlBorderBrush"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="AppCanvasBackgroundBrush" Color="#F3F3F3"/>
@@ -89,6 +124,7 @@
                     <SolidColorBrush x:Key="AppTileBackgroundBrush" Color="#FFFFFF"/>
                     <SolidColorBrush x:Key="AppTileBorderBrush" Color="#E0E0E0"/>
                     <SolidColorBrush x:Key="AppThumbnailEdgeBrush" Color="#DCDCE0"/>
+                    <SolidColorBrush x:Key="AppAudioAccentBrush" Color="#FFB900"/>
 
                     <StaticResource x:Key="ExpanderHeaderBackground" ResourceKey="AppPanelBackgroundBrush"/>
                     <StaticResource x:Key="ExpanderContentBackground" ResourceKey="AppPanelBackgroundBrush"/>

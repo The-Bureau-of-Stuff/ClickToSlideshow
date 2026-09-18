@@ -69,6 +69,16 @@ public sealed partial class MainWindow : Window
         AppDescriptionRun.Text = ResourceLoader.GetString("AppDescriptionText");
         var viewModel = new MainViewModel(DispatcherQueue);
         RootGrid.DataContext = viewModel;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MainViewModel.BackgroundColor))
+            {
+                foreach (Button swatch in _backgroundColorSwatchButtons)
+                {
+                    UpdateBackgroundColorSwatchSelection(swatch);
+                }
+            }
+        };
 
         // The native titlebar isn't part of the XAML visual tree, so it doesn't pick up the
         // client area's dark theme on its own — DWM draws it separately and defaults to light
@@ -96,7 +106,11 @@ public sealed partial class MainWindow : Window
         // Save-on-close rather than save-on-every-drag-tick: a continuous Slider.ValueChanged
         // during a drag would otherwise hammer disk I/O for no benefit — the setting only needs
         // to survive across sessions, not live-sync mid-drag.
-        Closed += (_, _) => AppSettings.Save(new AppSettingsData(ZoomSlider.Value, viewModel.CurrentSortOrder));
+        Closed += (_, _) =>
+        {
+            AppSettings.Save(new AppSettingsData(ZoomSlider.Value, viewModel.CurrentSortOrder));
+            viewModel.ReleasePreviewPlayer();
+        };
 
         return viewModel;
     }
@@ -156,6 +170,9 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // A track preview and the real Play button must never overlap (brief §3.4).
+        ViewModel.StopPreview();
+
         // PlayerWindow activates itself during construction (needs to be shown before it can
         // switch to a fullscreen presenter) — nothing further to do here.
         _ = new PlayerWindow(ViewModel.CreatePlaybackSnapshot());
@@ -163,7 +180,12 @@ public sealed partial class MainWindow : Window
 
     private async void OpenButton_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new FileOpenPicker { ViewMode = PickerViewMode.List };
+        var picker = new FileOpenPicker
+        {
+            ViewMode = PickerViewMode.List,
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            SettingsIdentifier = "OpenProjectFolder",
+        };
         picker.FileTypeFilter.Add(".json");
         picker.FileTypeFilter.Add(".pptx");
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
@@ -633,14 +655,38 @@ public sealed partial class MainWindow : Window
     // Windows.UI.Color without a converter, and these ten values never change at runtime. The
     // Tag is the single source of truth for both the fill (set here) and the click handler below
     // — no separate hex literal on Background to drift out of sync with it.
+    private readonly List<Button> _backgroundColorSwatchButtons = new();
+
     private void BackgroundColorSwatch_Loaded(object sender, RoutedEventArgs e)
     {
         var button = (Button)sender;
         button.Background = new SolidColorBrush(ColorHex.Parse((string)button.Tag));
+        _backgroundColorSwatchButtons.Add(button);
+        UpdateBackgroundColorSwatchSelection(button);
     }
 
     private void BackgroundColorSwatch_Click(object sender, RoutedEventArgs e) =>
         ViewModel.BackgroundColor = ColorHex.Parse((string)((Button)sender).Tag);
+
+    // Ring highlight rather than a checkmark glyph: a checkmark would need a per-swatch
+    // contrasting foreground (black on yellow, white on black, ...) to stay visible, while a
+    // border colour works the same against every fill. Also re-run for every swatch whenever
+    // BackgroundColor changes from any source, including the ColorPicker flyout below, which
+    // updates it via TwoWay bind rather than through this click handler.
+    private void UpdateBackgroundColorSwatchSelection(Button swatch)
+    {
+        bool isSelected = ColorHex.Parse((string)swatch.Tag).Equals(ViewModel.BackgroundColor);
+        if (isSelected)
+        {
+            swatch.BorderBrush = (Brush)Application.Current.Resources["AccentButtonBackground"];
+            swatch.BorderThickness = new Thickness(3);
+        }
+        else
+        {
+            swatch.ClearValue(Control.BorderBrushProperty);
+            swatch.ClearValue(Control.BorderThicknessProperty);
+        }
+    }
 
     private void AudioMatchCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -652,7 +698,11 @@ public sealed partial class MainWindow : Window
 
     private async void ChooseFolderButton_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new FolderPicker();
+        var picker = new FolderPicker
+        {
+            SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+            SettingsIdentifier = "ChooseFolder",
+        };
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         picker.FileTypeFilter.Add("*");
 
@@ -665,18 +715,59 @@ public sealed partial class MainWindow : Window
 
     private async void AddAudioButton_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new FileOpenPicker { ViewMode = PickerViewMode.List };
-        picker.FileTypeFilter.Add(".mp3");
-        picker.FileTypeFilter.Add(".wav");
-        picker.FileTypeFilter.Add(".flac");
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-
-        IReadOnlyList<StorageFile> files = await picker.PickMultipleFilesAsync();
+        IReadOnlyList<StorageFile> files = await PickMultipleFilesAsync(
+            PickerViewMode.List, PickerLocationId.MusicLibrary, "AddAudioFolder", [".mp3", ".wav", ".flac"]);
         if (files.Count > 0)
         {
             await ViewModel.AddAudioTracksAsync(files.Select(f => f.Path).ToList());
         }
     }
+
+    // Slides' own add button (brief §3.10) — previously the only "add" affordance was Open…,
+    // which opens a saved project, not raw images; this is a genuinely new capability.
+    private async void AddImagesButton_Click(object sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<StorageFile> files = await PickMultipleFilesAsync(
+            PickerViewMode.Thumbnail, PickerLocationId.PicturesLibrary, "AddPhotosFolder", MainViewModel.SupportedImageExtensions);
+        if (files.Count > 0)
+        {
+            await ViewModel.AddImagesAsync(files.Select(f => f.Path).ToList());
+        }
+    }
+
+    // SettingsIdentifier is scoped per call site (not one shared value) so photos and audio each
+    // reopen to their own last-used folder rather than clobbering each other's — same reasoning
+    // PickSaveFileAsync's own "SaveFolder" identifier documents.
+    private Task<IReadOnlyList<StorageFile>> PickMultipleFilesAsync(
+        PickerViewMode viewMode, PickerLocationId startLocation, string settingsIdentifier, IEnumerable<string> extensions)
+    {
+        var picker = new FileOpenPicker
+        {
+            ViewMode = viewMode,
+            SuggestedStartLocation = startLocation,
+            SettingsIdentifier = settingsIdentifier,
+        };
+        foreach (string extension in extensions)
+        {
+            picker.FileTypeFilter.Add(extension);
+        }
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        return picker.PickMultipleFilesAsync().AsTask();
+    }
+
+    private void PlayPauseAudioButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).Tag is AudioTrackItem item)
+        {
+            ViewModel.TogglePreview(item);
+        }
+    }
+
+    // Feeds the runtime footer's actual measured bar-track width back into the view model so
+    // RuntimeBarWidth/AudioBarWidth stay proportional at any window size (brief §3.6) — debounced
+    // on the MainViewModel side since SizeChanged fires continuously during a live resize drag.
+    private void RuntimeBarTrack_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        ViewModel.SetAudioAvailableWidth(e.NewSize.Width);
 
     private void RemoveAudioTrackButton_Click(object sender, RoutedEventArgs e)
     {

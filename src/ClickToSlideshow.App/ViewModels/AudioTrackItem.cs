@@ -1,16 +1,25 @@
 using ClickToSlideshow.Core.Model;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace ClickToSlideshow.App.ViewModels;
 
 // One row in the audio strip. AudioTrack itself is immutable (SourcePath/DurationMs are both
-// init-only) so, unlike SlideItem, there is nothing here that changes after construction —
-// this is a plain display wrapper, not an ObservableObject.
-public sealed class AudioTrackItem
+// init-only), but this wrapper is no longer just a plain display shim — TrackNumber changes on
+// reorder, IsPlaying changes on preview, and Peaks arrives asynchronously after construction
+// (audio-section-brief.md §3.5), so it needs to be observable like SlideItem.
+public partial class AudioTrackItem : ObservableObject
 {
+    // Bucket count for the waveform — matches AudioPeakExtractor's own "200-400 buckets is ample
+    // at this size" guidance (brief §3.3); the placeholder array below uses the same length so
+    // swapping in real Peaks never changes the card's rendered width.
+    public const int PeakBucketCount = 300;
+
     public AudioTrackItem(AudioTrack track)
     {
         Track = track;
         FileName = Path.GetFileName(track.SourcePath);
+        _peaks = FlatPlaceholderPeaks();
+        WaveformBarHeights = ComputeBarHeights(_peaks);
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -24,4 +33,45 @@ public sealed class AudioTrackItem
     public int DurationMs => Track.DurationMs;
 
     public string FormattedDuration => MainViewModel.FormatDuration(DurationMs);
+
+    // Kept in sync by MainViewModel.RenumberAudioTracks after every reorder/add/remove — not
+    // authoritative on its own, same relationship SlideItem.SlideNumber has to its collection.
+    [ObservableProperty]
+    private int _trackNumber;
+
+    // Mirrors whether this track's MediaPlayer preview is currently running — MainViewModel is
+    // the only writer (see TogglePreview), same pattern as SlideItem.IsSelected.
+    [ObservableProperty]
+    private bool _isPlaying;
+
+    // Starts as a flat placeholder (never null) so the card always has something to render
+    // immediately; MainViewModel swaps in the real decode result once AudioPeakExtractor
+    // finishes, off the UI thread. A flat placeholder is not a "flag" the template branches on —
+    // it draws as a low, uniform line, visually distinct from a real waveform without needing a
+    // separate HasPeaks visibility switch.
+    [ObservableProperty]
+    private float[] _peaks;
+
+    partial void OnPeaksChanged(float[] value)
+    {
+        WaveformBarHeights = ComputeBarHeights(value);
+        OnPropertyChanged(nameof(WaveformBarHeights));
+    }
+
+    // Derived display heights for the card's waveform ItemsControl (brief §3.3) — kept as its
+    // own property rather than a converter so the XAML side stays a plain ItemsSource binding.
+    private const double WaveformBarMaxHeight = 28.0;
+    private const double WaveformBarMinHeight = 2.0;
+
+    public IReadOnlyList<double> WaveformBarHeights { get; private set; }
+
+    private static IReadOnlyList<double> ComputeBarHeights(float[] peaks) =>
+        peaks.Select(p => Math.Max(WaveformBarMinHeight, p * WaveformBarMaxHeight)).ToList();
+
+    private static float[] FlatPlaceholderPeaks()
+    {
+        var peaks = new float[PeakBucketCount];
+        Array.Fill(peaks, 0.08f);
+        return peaks;
+    }
 }

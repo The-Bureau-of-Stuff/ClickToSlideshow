@@ -107,15 +107,22 @@
   <data name="TileSetDurationButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Set duration</value></data>
   <data name="DurationNumberBox.Header" xml:space="preserve"><value>Duration (ms), 0 = default</value></data>
 
+  <!-- Slides / audio section headers -->
+  <data name="SlidesHeaderLabel.Text" xml:space="preserve"><value>SLIDES</value></data>
+  <data name="AudioHeaderLabel.Text" xml:space="preserve"><value>AUDIO</value></data>
+  <data name="AddSlidesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Add photos</value></data>
+  <data name="AddSlidesButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Add photos</value></data>
+
   <!-- Audio strip -->
-  <data name="AudioStripHeaderText.Text" xml:space="preserve"><value>Audio</value></data>
   <data name="EmptyAudioStateText.Text" xml:space="preserve"><value>No audio track yet</value></data>
-  <data name="AddAudioButton.Content" xml:space="preserve"><value>Add audio&#8230;</value></data>
+  <data name="AddAudioButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Add audio track</value></data>
   <data name="AddAudioButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Add audio track</value></data>
   <data name="RemoveAudioTrackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Remove track</value></data>
   <data name="RemoveAudioTrackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Remove track</value></data>
 
   <!-- Runtime bar -->
+  <data name="RuntimeBarLabel.Text" xml:space="preserve"><value>Slideshow</value></data>
+  <data name="AudioBarLabel.Text" xml:space="preserve"><value>Audio</value></data>
   <data name="AudioMatchLabel.Text" xml:space="preserve"><value>If lengths differ</value></data>
   <data name="AudioMatchLoopItem.Content" xml:space="preserve"><value>Loop audio</value></data>
   <data name="AudioMatchTrimItem.Content" xml:space="preserve"><value>Trim audio</value></data>

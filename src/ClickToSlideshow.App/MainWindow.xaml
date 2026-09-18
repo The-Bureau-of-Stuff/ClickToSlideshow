@@ -11,6 +11,7 @@
             <converters:SlideCountConverter x:Key="SlideCount"/>
             <converters:DurationBadgeConverter x:Key="DurationBadge"/>
             <converters:TransitionGlyphConverter x:Key="TransitionGlyph"/>
+            <converters:PlayPauseGlyphConverter x:Key="PlayPauseGlyph"/>
             <Style x:Key="BackgroundColorSwatchButtonStyle" TargetType="Button">
                 <Setter Property="Width" Value="22"/>
                 <Setter Property="Height" Value="22"/>
@@ -26,7 +27,6 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
@@ -144,8 +144,9 @@
                                 Value="{x:Bind ViewModel.DefaultSlideMs, Mode=OneWay}"
                                 ValueChanged="DefaultSlideMsNumberBox_ValueChanged"
                                 Minimum="100"
+                                SmallChange="500"
                                 SpinButtonPlacementMode="Inline"
-                                Width="140"/>
+                                Width="180"/>
                         </StackPanel>
                         <StackPanel Spacing="4">
                             <TextBlock x:Uid="TransitionKindLabel"/>
@@ -166,8 +167,9 @@
                                 Value="{x:Bind ViewModel.TransitionMs, Mode=OneWay}"
                                 ValueChanged="TransitionMsNumberBox_ValueChanged"
                                 Minimum="0"
+                                SmallChange="500"
                                 SpinButtonPlacementMode="Inline"
-                                Width="140"/>
+                                Width="180"/>
                         </StackPanel>
                         <StackPanel Spacing="4">
                             <TextBlock x:Uid="ResolutionLabel"/>
@@ -218,36 +220,79 @@
                 </Border>
             </StackPanel>
 
-            <!-- Empty state -->
-            <StackPanel
-                x:Name="EmptyStatePanel"
-                Grid.Row="2"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Spacing="12"
-                Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}">
-                <FontIcon Glyph="&#xE8B9;" FontSize="48" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
-                <TextBlock x:Uid="EmptyStateText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
-                <Button
-                    x:Uid="ChooseFolderButton"
-                    Click="ChooseFolderButton_Click"
-                    Style="{StaticResource AccentButtonStyle}"
-                    HorizontalAlignment="Center"/>
-            </StackPanel>
+            <!-- Slides + Audio, both top-aligned and stacked in one scrollable region
+                 (audio-section-brief.md §3.9) — a plain Grid.Row="*" cell previously stretched the
+                 slide grid to fill all remaining height regardless of item count, leaving a large
+                 void above the audio section whenever there were only a few slides. Both
+                 ListViewBase controls disable their own scrollbar and defer to this outer
+                 ScrollViewer, which still virtualizes them correctly via WinUI's nested-viewport
+                 support (EffectiveViewportChanged) rather than losing virtualization outright —
+                 this matters at the 300-photo scale spec §5 calls out. -->
+            <Grid Grid.Row="2">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <!-- Slides section header (brief §3.1) -->
+                        <Grid Margin="12,8,12,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                x:Uid="SlidesHeaderLabel"
+                                Grid.Column="0"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                VerticalAlignment="Center"/>
+                            <TextBlock
+                                Grid.Column="1"
+                                Text="{x:Bind ViewModel.SlidesHeaderSummaryText, Mode=OneWay}"
+                                Margin="8,0,0,0"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                VerticalAlignment="Center"/>
+                            <Rectangle Grid.Column="2" Height="1" Fill="{ThemeResource AppPanelBorderBrush}" Margin="12,0" VerticalAlignment="Center"/>
+                            <Button
+                                x:Uid="AddSlidesButton"
+                                Grid.Column="3"
+                                Click="AddImagesButton_Click"
+                                Style="{StaticResource AddSectionButtonStyle}">
+                                <FontIcon Glyph="&#xE710;" FontSize="14"/>
+                            </Button>
+                        </Grid>
 
-            <!-- Slide grid -->
-            <GridView
-                x:Name="SlidesGridView"
-                Grid.Row="2"
-                ItemsSource="{x:Bind ViewModel.Slides}"
-                CanReorderItems="True"
-                AllowDrop="True"
-                CanDragItems="True"
-                SelectionMode="Extended"
-                IsItemClickEnabled="False"
-                Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
-                SelectionChanged="SlidesGridView_SelectionChanged"
-                KeyDown="SlidesGridView_KeyDown">
+                        <Grid Margin="12,0,12,8" MinHeight="260">
+                            <!-- Empty state -->
+                            <StackPanel
+                                x:Name="EmptyStatePanel"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="12"
+                                Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}">
+                                <FontIcon Glyph="&#xE8B9;" FontSize="48" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
+                                <TextBlock x:Uid="EmptyStateText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
+                                <Button
+                                    x:Uid="ChooseFolderButton"
+                                    Click="ChooseFolderButton_Click"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    HorizontalAlignment="Center"/>
+                            </StackPanel>
+
+                            <!-- Slide grid -->
+                            <GridView
+                                x:Name="SlidesGridView"
+                                VerticalAlignment="Top"
+                                ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                ScrollViewer.VerticalScrollMode="Disabled"
+                                ItemsSource="{x:Bind ViewModel.Slides}"
+                                CanReorderItems="True"
+                                AllowDrop="True"
+                                CanDragItems="True"
+                                SelectionMode="Extended"
+                                IsItemClickEnabled="False"
+                                Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
+                                SelectionChanged="SlidesGridView_SelectionChanged"
+                                KeyDown="SlidesGridView_KeyDown">
                 <GridView.Resources>
                     <!-- GridViewItem's default template paints PointerOver/Pressed/Selected chrome
                          above the item's own content, washing out the always-visible corner
@@ -438,6 +483,7 @@
                                                                 x:Uid="DurationNumberBox"
                                                                 Tag="{x:Bind}"
                                                                 Minimum="0"
+                                                                SmallChange="500"
                                                                 SpinButtonPlacementMode="Inline"
                                                                 Value="{x:Bind DurationMsOrZero, Mode=OneWay}"
                                                                 ValueChanged="DurationNumberBox_ValueChanged"
@@ -472,95 +518,164 @@
                     </DataTemplate>
                 </GridView.ItemTemplate>
             </GridView>
+                        </Grid>
 
-            <!-- Audio strip (spec §4.3) -->
-            <Grid Grid.Row="3" Margin="12,8,12,8">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+                        <!-- Audio section header (brief §3.1) -->
+                        <Grid Margin="12,16,12,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                x:Uid="AudioHeaderLabel"
+                                Grid.Column="0"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                VerticalAlignment="Center"/>
+                            <TextBlock
+                                Grid.Column="1"
+                                Text="{x:Bind ViewModel.AudioHeaderSummaryText, Mode=OneWay}"
+                                Margin="8,0,0,0"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                VerticalAlignment="Center"/>
+                            <Rectangle Grid.Column="2" Height="1" Fill="{ThemeResource AppPanelBorderBrush}" Margin="12,0" VerticalAlignment="Center"/>
+                            <Button
+                                x:Uid="AddAudioButton"
+                                Grid.Column="3"
+                                Click="AddAudioButton_Click"
+                                Style="{StaticResource AddSectionButtonStyle}">
+                                <FontIcon Glyph="&#xE710;" FontSize="14"/>
+                            </Button>
+                        </Grid>
 
-                <TextBlock x:Uid="AudioStripHeaderText" Grid.Row="0" Grid.Column="0" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <Button x:Uid="AddAudioButton" Grid.Row="0" Grid.Column="1" Click="AddAudioButton_Click"/>
+                        <Grid Margin="12,0,12,8">
+                            <TextBlock
+                                x:Uid="EmptyAudioStateText"
+                                HorizontalAlignment="Left"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Visibility="{Binding ShowEmptyAudioState, Converter={StaticResource BoolToVisibility}}"/>
 
-                <ListView
-                    x:Name="AudioTracksListView"
-                    Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                    ItemsSource="{x:Bind ViewModel.AudioTracks}"
-                    SelectionMode="None"
-                    CanReorderItems="True"
-                    AllowDrop="True"
-                    MaxHeight="160"
-                    Visibility="{Binding ShowEmptyAudioState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="vm:AudioTrackItem">
-                            <Grid Padding="4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <FontIcon Grid.Column="0" Glyph="&#xE8D6;" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{x:Bind FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Grid.Column="2" Text="{x:Bind FormattedDuration}" Margin="8,0" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                <Button Grid.Column="3" x:Uid="RemoveAudioTrackButton" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="RemoveAudioTrackButton_Click">
-                                    <FontIcon Glyph="&#xE711;" FontSize="14"/>
-                                </Button>
-                            </Grid>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
+                            <!-- Audio cards (brief §3.2) — still a ListView, not a plain
+                                 ItemsControl, so CanReorderItems/AllowDrop (already implemented,
+                                 just previously undiscoverable behind a bare text row) keep
+                                 working unchanged. -->
+                            <ListView
+                                x:Name="AudioTracksListView"
+                                ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                ScrollViewer.VerticalScrollMode="Disabled"
+                                ItemsSource="{x:Bind ViewModel.AudioTracks}"
+                                SelectionMode="None"
+                                CanReorderItems="True"
+                                AllowDrop="True"
+                                Visibility="{Binding ShowEmptyAudioState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:AudioTrackItem">
+                                        <Border
+                                            Background="{ThemeResource AppTileBackgroundBrush}"
+                                            BorderBrush="{ThemeResource AppTileBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Height="62"
+                                            MaxWidth="900"
+                                            HorizontalAlignment="Stretch"
+                                            Margin="0,0,0,8"
+                                            Padding="10,0">
+                                            <Grid ColumnSpacing="10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="140"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
 
-                <TextBlock
-                    x:Uid="EmptyAudioStateText"
-                    Grid.Row="1" Grid.Column="0"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Visibility="{Binding ShowEmptyAudioState, Converter={StaticResource BoolToVisibility}}"/>
-            </Grid>
+                                                <FontIcon
+                                                    Grid.Column="0"
+                                                    Glyph="&#xE76F;"
+                                                    FontSize="14"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    VerticalAlignment="Center"/>
 
-            <!-- Runtime bar (spec §4.3) — the show's runtime and the audio's length as two
-                 proportional bars on a shared axis, so the consequence of the AudioMatch choice
-                 beside it is visible rather than described. Bar widths and the summary text are
-                 pre-computed on MainViewModel (see its RecomputeRuntime) rather than derived here
-                 via x:Bind function/converter bindings, which are unreliable with this file's
-                 Window (not FrameworkElement) code-behind root. -->
-            <Grid Grid.Row="4" Margin="12,0,12,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+                                                <Border
+                                                    Grid.Column="1"
+                                                    Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                                    CornerRadius="10" Padding="8,2"
+                                                    VerticalAlignment="Center">
+                                                    <TextBlock
+                                                        Text="{x:Bind TrackNumber, Mode=OneWay}"
+                                                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                                        FontSize="12"/>
+                                                </Border>
 
-                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-                    <Grid HorizontalAlignment="Left">
-                        <Rectangle Height="8" Width="400" RadiusX="4" RadiusY="4" Fill="{ThemeResource AppControlBorderBrush}"/>
-                        <Rectangle Height="8" Width="{Binding RuntimeBarWidth}" RadiusX="4" RadiusY="4" Fill="{ThemeResource AccentFillColorDefaultBrush}" HorizontalAlignment="Left"/>
-                    </Grid>
-                    <Grid HorizontalAlignment="Left">
-                        <Rectangle Height="8" Width="400" RadiusX="4" RadiusY="4" Fill="{ThemeResource AppControlBorderBrush}"/>
-                        <Rectangle Height="8" Width="{Binding AudioBarWidth}" RadiusX="4" RadiusY="4" Fill="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Left"/>
-                    </Grid>
-                    <TextBlock Text="{Binding RuntimeSummaryText}" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                </StackPanel>
+                                                <Button
+                                                    Grid.Column="2"
+                                                    Style="{StaticResource IconButtonStyle}"
+                                                    Tag="{x:Bind}"
+                                                    Click="PlayPauseAudioButton_Click"
+                                                    VerticalAlignment="Center"
+                                                    AutomationProperties.Name="{x:Bind FileName}">
+                                                    <FontIcon Glyph="{Binding IsPlaying, Converter={StaticResource PlayPauseGlyph}}" FontSize="16"/>
+                                                </Button>
 
-                <StackPanel Grid.Column="1" Spacing="4" Margin="16,0,0,0">
-                    <TextBlock x:Uid="AudioMatchLabel" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    <ComboBox x:Name="AudioMatchCombo" SelectedIndex="0" SelectionChanged="AudioMatchCombo_SelectionChanged">
-                        <ComboBoxItem x:Uid="AudioMatchLoopItem" Tag="Loop"/>
-                        <ComboBoxItem x:Uid="AudioMatchTrimItem" Tag="Trim"/>
-                        <ComboBoxItem x:Uid="AudioMatchFitSlidesItem" Tag="FitSlides"/>
-                    </ComboBox>
-                </StackPanel>
-            </Grid>
-        </Grid>
+                                                <TextBlock
+                                                    Grid.Column="3"
+                                                    Text="{x:Bind FileName}"
+                                                    VerticalAlignment="Center"
+                                                    TextTrimming="CharacterEllipsis"/>
 
-        <!-- Floating, not row-based: an Auto row here would shift the grid content when the bar
-             opens/an error appears, and the user is looking at the grid when that happens. -->
-        <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="12,8" Spacing="8">
+                                                <ItemsControl
+                                                    Grid.Column="4"
+                                                    ItemsSource="{x:Bind WaveformBarHeights, Mode=OneWay}"
+                                                    VerticalAlignment="Center">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" Spacing="1"/>
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="x:Double">
+                                                            <Rectangle
+                                                                Width="2" Height="{x:Bind}"
+                                                                RadiusX="1" RadiusY="1"
+                                                                Fill="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                VerticalAlignment="Center"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <TextBlock
+                                                    Grid.Column="5"
+                                                    Text="{x:Bind FormattedDuration}"
+                                                    Margin="8,0" VerticalAlignment="Center"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+
+                                                <Button
+                                                    Grid.Column="6"
+                                                    x:Uid="RemoveAudioTrackButton"
+                                                    Style="{StaticResource IconButtonStyle}"
+                                                    Tag="{x:Bind}"
+                                                    Click="RemoveAudioTrackButton_Click"
+                                                    VerticalAlignment="Center">
+                                                    <FontIcon Glyph="&#xE711;" FontSize="14"/>
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Floating, not row-based: an Auto row here would shift the grid content when the bar
+                     opens/an error appears, and the user is looking at the grid when that happens.
+                     Anchored to this content Grid.Row, not the whole window, so it never overlaps
+                     the runtime footer pinned in the row below. -->
+                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="12,8" Spacing="8">
             <InfoBar
                 x:Name="SkippedFilesInfoBar"
                 x:Uid="SkippedFilesInfoBar"
@@ -596,18 +711,78 @@
                     </StackPanel>
                 </InfoBar.Content>
             </InfoBar>
-        </StackPanel>
+                </StackPanel>
 
-        <!-- Classic {Binding}, not x:Bind: x:Bind + Converter fails to compile when the
-             code-behind root is a Window (not FrameworkElement) — WinUI-desktop limitation,
-             confirmed in the sibling Img2PDF app. -->
-        <TextBlock
-            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-            Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-            Visibility="{Binding ErrorMessage, Converter={StaticResource BoolToVisibility}}"
-            Margin="12,8"
-            HorizontalAlignment="Left"
-            VerticalAlignment="Bottom"/>
+                <!-- Classic {Binding}, not x:Bind: x:Bind + Converter fails to compile when the
+                     code-behind root is a Window (not FrameworkElement) — WinUI-desktop
+                     limitation, confirmed in the sibling Img2PDF app. Anchored to this content
+                     Grid.Row, same reasoning as the floating StackPanel above. -->
+                <TextBlock
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                    Visibility="{Binding ErrorMessage, Converter={StaticResource BoolToVisibility}}"
+                    Margin="12,8"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Bottom"/>
+            </Grid>
+
+            <!-- Runtime footer (brief §3.6) — full width, spans the window, both bars share one
+                 axis scaled to max(runtime, audioLength) so the shorter one is visibly short.
+                 Bar widths/summary text are pre-computed on MainViewModel (see RecomputeRuntime)
+                 rather than derived here, same x:Bind-on-Window limitation noted above; the
+                 SizeChanged handler feeds this Grid's own measured width back into the view model
+                 (MainWindow.xaml.cs) so the bars stay proportional at any window size. -->
+            <Grid
+                Grid.Row="3"
+                Background="{ThemeResource AppPanelBackgroundBrush}"
+                BorderBrush="{ThemeResource AppPanelBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="16,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="70"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Uid="RuntimeBarLabel" Grid.Column="0" FontSize="12" VerticalAlignment="Center"/>
+                        <Grid x:Name="RuntimeBarTrack" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" SizeChanged="RuntimeBarTrack_SizeChanged">
+                            <Rectangle Height="8" HorizontalAlignment="Stretch" RadiusX="4" RadiusY="4" Fill="{ThemeResource AppControlBorderBrush}"/>
+                            <Rectangle Height="8" Width="{Binding RuntimeBarWidth}" RadiusX="4" RadiusY="4" Fill="{ThemeResource AccentFillColorDefaultBrush}" HorizontalAlignment="Left"/>
+                        </Grid>
+                        <TextBlock Grid.Column="2" Text="{Binding FormattedRuntimeText}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="70"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Uid="AudioBarLabel" Grid.Column="0" FontSize="12" VerticalAlignment="Center"/>
+                        <Grid Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                            <Rectangle Height="8" HorizontalAlignment="Stretch" RadiusX="4" RadiusY="4" Fill="{ThemeResource AppControlBorderBrush}"/>
+                            <Rectangle Height="8" Width="{Binding AudioBarWidth}" RadiusX="4" RadiusY="4" Fill="{ThemeResource AppAudioAccentBrush}" HorizontalAlignment="Left"/>
+                        </Grid>
+                        <TextBlock Grid.Column="2" Text="{Binding FormattedAudioLengthText}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Text="{Binding RuntimeSummaryText}" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="78,2,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="4" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Uid="AudioMatchLabel" FontSize="11" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <ComboBox x:Name="AudioMatchCombo" SelectedIndex="0" SelectionChanged="AudioMatchCombo_SelectionChanged">
+                        <ComboBoxItem x:Uid="AudioMatchLoopItem" Tag="Loop"/>
+                        <ComboBoxItem x:Uid="AudioMatchTrimItem" Tag="Trim"/>
+                        <ComboBoxItem x:Uid="AudioMatchFitSlidesItem" Tag="FitSlides"/>
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+        </Grid>
 
         <Grid
             x:Name="PreviewOverlay"

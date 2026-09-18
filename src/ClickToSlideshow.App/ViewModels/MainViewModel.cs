@@ -4,6 +4,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using ClickToSlideshow.App.Diagnostics;
 using ClickToSlideshow.App.State;
 using ClickToSlideshow.Core;
+using ClickToSlideshow.Core.Audio;
 using ClickToSlideshow.Core.Imaging;
 using ClickToSlideshow.Core.Model;
 using ClickToSlideshow.Core.Pptx;
@@ -12,6 +13,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Windows.ApplicationModel.Resources;
+using Windows.Media.Playback;
 using Windows.Storage;
 using Windows.Storage.Streams;
 
@@ -27,7 +29,7 @@ public partial class MainViewModel : ObservableObject
     // codecs may not be installed — DescribeLoadError below turns that into an actionable per-tile
     // message rather than a load failure, so there's no reason to pre-filter based on what happens
     // to be installed on the current machine.
-    private static readonly string[] SupportedImageExtensions =
+    internal static readonly string[] SupportedImageExtensions =
         [".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".tif", ".tiff", ".jxr", ".wdp", ".webp", ".avif", ".heic", ".heif"];
 
     // §4.4's natively-handled tier only. .m4a/.aac/.wma/.ogg/.opus need a MediaTranscoder import
@@ -157,7 +159,17 @@ public partial class MainViewModel : ObservableObject
     // function/converter bindings are unreliable with a Window (not FrameworkElement) code-behind
     // root (see MainWindow.xaml's ErrorMessage binding comment for the same limitation), so the
     // view stays a plain {Binding} consumer of already-computed display values instead.
-    private const double RuntimeBarMaxWidth = 400.0;
+    //
+    // The footer is full-width and responsive (audio-section-brief.md §3.6), so unlike the old
+    // fixed 400px bars, the max width now comes from the footer's own measured size via
+    // SetAudioAvailableWidth, debounced against SizeChanged firing continuously during a resize.
+    private double _runtimeBarMaxWidth = 400.0;
+
+    // Lazily created (not in the constructor) — MainViewModelReorderTests constructs this view
+    // model with a null DispatcherQueue, and DispatcherQueue.CreateTimer() throws immediately on
+    // a null receiver. Nothing needs this timer to exist until SetAudioAvailableWidth is first
+    // called, which those tests never do.
+    private DispatcherQueueTimer? _audioWidthDebounceTimer;
 
     [ObservableProperty]
     private int _runtimeMs;
@@ -173,6 +185,39 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _runtimeSummaryText = "";
+
+    [ObservableProperty]
+    private string _formattedRuntimeText = "";
+
+    [ObservableProperty]
+    private string _formattedAudioLengthText = "";
+
+    [ObservableProperty]
+    private string _slidesHeaderSummaryText = "";
+
+    [ObservableProperty]
+    private string _audioHeaderSummaryText = "";
+
+    public void SetAudioAvailableWidth(double width)
+    {
+        if (width <= 0 || Math.Abs(width - _runtimeBarMaxWidth) < 0.5)
+        {
+            return;
+        }
+
+        _runtimeBarMaxWidth = width;
+
+        if (_audioWidthDebounceTimer is null)
+        {
+            _audioWidthDebounceTimer = _dispatcherQueue.CreateTimer();
+            _audioWidthDebounceTimer.Interval = TimeSpan.FromMilliseconds(80);
+            _audioWidthDebounceTimer.IsRepeating = false;
+            _audioWidthDebounceTimer.Tick += (_, _) => RecomputeRuntime();
+        }
+
+        _audioWidthDebounceTimer.Stop();
+        _audioWidthDebounceTimer.Start();
+    }
 
     // Remembered last-used choice — set once at startup from AppSettings by MainWindow before any
     // load call, and re-applied after the initial (always-natural) load completes. See LoadSlidesAsync.
@@ -255,7 +300,7 @@ public partial class MainViewModel : ObservableObject
 
             foreach (AudioTrack track in foundAudioTracks)
             {
-                AudioTracks.Add(new AudioTrackItem(track));
+                AudioTracks.Add(CreateAudioTrackItem(track));
             }
             _suppressCollectionTracking = false;
             RenumberSlides();
@@ -346,7 +391,7 @@ public partial class MainViewModel : ObservableObject
 
             foreach (string path in audioPaths)
             {
-                AudioTracks.Add(new AudioTrackItem(await BuildAudioTrackAsync(path)));
+                AudioTracks.Add(CreateAudioTrackItem(await BuildAudioTrackAsync(path)));
             }
             _suppressCollectionTracking = false;
             RenumberSlides();
@@ -379,6 +424,36 @@ public partial class MainViewModel : ObservableObject
         StorageFile file = await StorageFile.GetFileFromPathAsync(path);
         var musicProperties = await file.Properties.GetMusicPropertiesAsync();
         return new AudioTrack { SourcePath = path, DurationMs = (int)musicProperties.Duration.TotalMilliseconds };
+    }
+
+    // Single choke point for constructing an AudioTrackItem so every call site gets its waveform
+    // kicked off the same way, matching RenumberSlides/RenumberAudioTracks' own "one place" habit.
+    private AudioTrackItem CreateAudioTrackItem(AudioTrack track)
+    {
+        var item = new AudioTrackItem(track);
+        _ = LoadPeaksAsync(item);
+        return item;
+    }
+
+    // Fire-and-forget by design (brief §3.3: "the card must render immediately with a flat
+    // placeholder and fill in when ready") — decode runs fully async off the UI thread via
+    // AudioPeakExtractor's own MediaTranscoder step, and only the final assignment is marshaled
+    // back. A failed decode keeps the flat placeholder rather than surfacing an error; waveform
+    // is decoration, never a save blocker.
+    private async Task LoadPeaksAsync(AudioTrackItem item)
+    {
+        float[] peaks;
+        try
+        {
+            peaks = await AudioPeakExtractor.ExtractPeaksAsync(item.SourcePath, AudioTrackItem.PeakBucketCount);
+        }
+        catch (Exception ex)
+        {
+            AppLog.LogWarning("LoadPeaksAsync", $"{item.FileName}: {ex}");
+            return;
+        }
+
+        _dispatcherQueue.TryEnqueue(() => item.Peaks = peaks);
     }
 
     public void ApplySort(SortOrder order)
@@ -548,6 +623,49 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
+    // Adds photos from inside the app (brief §3.10) — the app previously had no way to do this at
+    // all; Open… only opens a saved project. Mirrors AddAudioTracksAsync's shape: skipped-file
+    // reporting, one undo entry for the whole batch, appended after whatever's already loaded.
+    public async Task AddImagesAsync(IReadOnlyList<string> paths)
+    {
+        List<string> supported = paths.Where(IsSupportedImage).ToList();
+        List<string> skippedNames = paths.Except(supported).Select(Path.GetFileName).ToList()!;
+        SetSkippedFiles(skippedNames);
+
+        if (supported.Count == 0)
+        {
+            return;
+        }
+
+        var added = new List<SlideItem>();
+        foreach (string path in supported)
+        {
+            int rotation = await SlideImageLoader.DetectExifRotationDegreesAsync(path);
+            added.Add(new SlideItem(new Slide { SourcePath = path, RotationDegrees = rotation }));
+        }
+
+        _suppressCollectionTracking = true;
+        foreach (SlideItem item in added)
+        {
+            Slides.Add(item);
+        }
+        _suppressCollectionTracking = false;
+        RenumberSlides();
+
+        _undoStack.Push(() =>
+        {
+            _suppressCollectionTracking = true;
+            foreach (SlideItem item in added)
+            {
+                Slides.Remove(item);
+            }
+            _suppressCollectionTracking = false;
+            RenumberSlides();
+        });
+
+        await Task.WhenAll(added.Select(LoadSlideAsync));
+    }
+
     public async Task AddAudioTracksAsync(IReadOnlyList<string> paths)
     {
         List<string> supported = paths.Where(IsSupportedAudio).ToList();
@@ -559,7 +677,7 @@ public partial class MainViewModel : ObservableObject
         List<AudioTrackItem> added = [];
         foreach (string path in supported)
         {
-            added.Add(new AudioTrackItem(await BuildAudioTrackAsync(path)));
+            added.Add(CreateAudioTrackItem(await BuildAudioTrackAsync(path)));
         }
 
         _suppressCollectionTracking = true;
@@ -590,6 +708,11 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        if (_previewingTrack == item)
+        {
+            StopPreview();
+        }
+
         _suppressCollectionTracking = true;
         AudioTracks.RemoveAt(index);
         _suppressCollectionTracking = false;
@@ -603,6 +726,71 @@ public partial class MainViewModel : ObservableObject
             RenumberAudioTracks();
         });
     }
+
+    // Per-track preview (brief §3.4) — only one track plays at a time, and always restarts from
+    // the beginning rather than resuming, so toggling Play/Pause/Play on the same card behaves
+    // predictably. Starting the slideshow itself (MainWindow's PlayButton_Click) also calls
+    // StopPreview first — a track preview and the real Play button must never overlap.
+    private MediaPlayer? _previewPlayer;
+    private AudioTrackItem? _previewingTrack;
+
+    public void TogglePreview(AudioTrackItem item)
+    {
+        if (_previewingTrack == item && item.IsPlaying)
+        {
+            StopPreview();
+            return;
+        }
+
+        StopPreview();
+
+        _previewPlayer ??= CreatePreviewPlayer();
+        _previewPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(new Uri(item.SourcePath));
+        _previewPlayer.Play();
+
+        _previewingTrack = item;
+        item.IsPlaying = true;
+    }
+
+    public void StopPreview()
+    {
+        if (_previewingTrack is null)
+        {
+            return;
+        }
+
+        _previewPlayer?.Pause();
+        _previewingTrack.IsPlaying = false;
+        _previewingTrack = null;
+    }
+
+    // Called from MainWindow's Closed handler — MediaPlayer holds a native resource that outlives
+    // GC otherwise, same reasoning PlayerViewModel's own audio player disposal documents.
+    public void ReleasePreviewPlayer()
+    {
+        if (_previewPlayer is null)
+        {
+            return;
+        }
+
+        _previewPlayer.MediaEnded -= OnPreviewEnded;
+        _previewPlayer.Dispose();
+        _previewPlayer = null;
+        _previewingTrack = null;
+    }
+
+    private MediaPlayer CreatePreviewPlayer()
+    {
+        var player = new MediaPlayer();
+        player.MediaEnded += OnPreviewEnded;
+        return player;
+    }
+
+    // Fires on a WinRT callback thread, not the UI thread (same caveat PlayerViewModel's own
+    // OnAudioTrackEnded documents) — StopPreview flips an ObservableProperty the UI binds to, so
+    // it has to be marshaled back.
+    private void OnPreviewEnded(MediaPlayer sender, object args) =>
+        _dispatcherQueue.TryEnqueue(StopPreview);
 
     public void Undo()
     {
@@ -680,6 +868,11 @@ public partial class MainViewModel : ObservableObject
     {
         ShowEmptyAudioState = AudioTracks.Count == 0;
 
+        for (int i = 0; i < AudioTracks.Count; i++)
+        {
+            AudioTracks[i].TrackNumber = i + 1;
+        }
+
         _project.AudioTracks.Clear();
         _project.AudioTracks.AddRange(AudioTracks.Select(a => a.Track));
         RecomputeRuntime();
@@ -691,10 +884,56 @@ public partial class MainViewModel : ObservableObject
         AudioLengthMs = AudioTracks.Sum(t => t.DurationMs);
 
         int longer = Math.Max(RuntimeMs, AudioLengthMs);
-        RuntimeBarWidth = longer == 0 ? 0 : RuntimeBarMaxWidth * RuntimeMs / longer;
-        AudioBarWidth = longer == 0 ? 0 : RuntimeBarMaxWidth * AudioLengthMs / longer;
+        RuntimeBarWidth = longer == 0 ? 0 : _runtimeBarMaxWidth * RuntimeMs / longer;
+        AudioBarWidth = longer == 0 ? 0 : _runtimeBarMaxWidth * AudioLengthMs / longer;
 
-        RuntimeSummaryText = $"{FormatDuration(RuntimeMs)} show / {FormatDuration(AudioLengthMs)} audio";
+        RuntimeSummaryText = BuildRuntimeSummary(AudioMatch, RuntimeMs, AudioLengthMs);
+        FormattedRuntimeText = FormatDuration(RuntimeMs);
+        FormattedAudioLengthText = FormatDuration(AudioLengthMs);
+        SlidesHeaderSummaryText = $"{Slides.Count} · {FormatDuration(RuntimeMs)} total";
+        AudioHeaderSummaryText = AudioTracks.Count == 1
+            ? $"1 track · {FormatDuration(AudioLengthMs)} total"
+            : $"{AudioTracks.Count} tracks · {FormatDuration(AudioLengthMs)} total";
+    }
+
+    // Plain-English consequence of the current AudioMatch mode (brief §3.6) rather than just the
+    // two numbers. FitSlides is checked first regardless of which side is longer — it scales
+    // slide durations to match the audio (SlideshowRenderer.EffectiveProject), so the real
+    // consequence is "timing changes", not a loop/trim/cutoff outcome. Loop only pads with more
+    // plays when audio is the shorter side (MediaCompositionAudioMuxer.AddLoopedToFillAsync);
+    // every other case (Trim, or Loop with audio already the longer side) hard-cuts at the
+    // runtime boundary, matching AddSequentiallyAsync's own truncate-at-video-length behaviour.
+    // This text is shown above both Play and Save — don't claim the fade-out here, since only
+    // the fullscreen player (PlayerViewModel.UpdateFadeVolume) actually implements one; the MP4
+    // export path (MediaCompositionAudioMuxer) hard-cuts, per its own "Not implemented at M1"
+    // doc comment.
+    //
+    // Public (not private) so it's directly unit-testable without InternalsVisibleTo, matching
+    // AudioPeakExtractor.ComputePeaksFromWav's precedent for a pure branch pulled out of a view
+    // model otherwise reachable only via a live DispatcherQueue.
+    public static string BuildRuntimeSummary(AudioMatch audioMatch, int runtimeMs, int audioLengthMs)
+    {
+        if (audioLengthMs == 0)
+        {
+            return $"{FormatDuration(runtimeMs)} show, no audio";
+        }
+
+        int diffMs = Math.Abs(runtimeMs - audioLengthMs);
+        if (diffMs == 0)
+        {
+            return $"Audio matches the slideshow length exactly ({FormatDuration(runtimeMs)}).";
+        }
+
+        if (audioMatch == AudioMatch.FitSlides)
+        {
+            return $"Slide timing will stretch to match the audio's {FormatDuration(audioLengthMs)} length.";
+        }
+
+        return audioMatch == AudioMatch.Loop && audioLengthMs < runtimeMs
+            ? $"Audio is {FormatDuration(diffMs)} short — it will repeat to fill the slideshow."
+            : audioLengthMs < runtimeMs
+                ? $"Audio is {FormatDuration(diffMs)} short — the slideshow continues in silence after it ends."
+                : $"Audio is {FormatDuration(diffMs)} longer — it will cut off when the slideshow ends.";
     }
 
     internal static string FormatDuration(int milliseconds)
