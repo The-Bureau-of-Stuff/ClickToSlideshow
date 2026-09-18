@@ -128,16 +128,39 @@ public sealed partial class PlayerViewModel : ObservableObject
 
         SlidePosition position = SlideTimeline.Locate(_project, t);
         CanvasBitmap? current = BitmapForSlide(resourceCreator, position.SlideIndex);
-        CanvasBitmap? next = position.NextSlideIndex is { } nextIndex ? BitmapForSlide(resourceCreator, nextIndex) : null;
 
-        if (current is null || (position.NextSlideIndex is not null && next is null))
+        // Prefetch the following slide as soon as the current one starts showing, not only once
+        // the transition window begins — that window is the tail end of a slide's own duration,
+        // leaving only a few hundred ms for a real decode to finish. Started this early, decode
+        // has the whole slide's duration as lead time instead.
+        int upcomingIndex = position.SlideIndex + 1;
+        bool hasUpcoming = upcomingIndex < _project.Slides.Count;
+        if (hasUpcoming)
         {
+            BitmapForSlide(resourceCreator, upcomingIndex);
+        }
+
+        if (current is null)
+        {
+            // Nothing decoded yet at all (only possible for the very first frame of the whole
+            // show) — nothing to hold, so clear rather than present uninitialized surface content.
             session.Clear(_project.BackgroundColor);
             return;
         }
 
+        CanvasBitmap? next = position.NextSlideIndex is { } nextIndex ? BitmapForSlide(resourceCreator, nextIndex) : null;
+        if (position.NextSlideIndex is not null && next is null)
+        {
+            // The incoming slide hasn't finished decoding yet (rare with the prefetch above, but
+            // possible for a very short slide duration or a slow first decode). Don't draw or
+            // clear — PlayerWindow's render target already holds the current slide's last-drawn
+            // frame, and simply not touching it here keeps that on screen instead of flashing to
+            // the background colour.
+            return;
+        }
+
         FrameComposer.Render(session, _project, t, index => index == position.SlideIndex ? current : next!, targetSize);
-        ReleaseBitmapsExcept(position.NextSlideIndex is { } keepNext ? [position.SlideIndex, keepNext] : [position.SlideIndex]);
+        ReleaseBitmapsExcept(hasUpcoming ? [position.SlideIndex, upcomingIndex] : [position.SlideIndex]);
         UpdateFadeVolume(t);
         PublishProgress(t);
     }
