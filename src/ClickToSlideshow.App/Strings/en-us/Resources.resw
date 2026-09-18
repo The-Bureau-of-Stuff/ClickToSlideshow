@@ -86,6 +86,8 @@
   <data name="SaveSuccessInfoBar.Title" xml:space="preserve"><value>Saved</value></data>
   <data name="OpenSavedFileButton.Content" xml:space="preserve"><value>Open</value></data>
   <data name="ShowInFolderButton.Content" xml:space="preserve"><value>Show in folder</value></data>
+  <data name="AboutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>About ClickTo: Slideshow</value></data>
+  <data name="AboutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>About ClickTo: Slideshow</value></data>
 
   <!-- Empty state -->
   <data name="EmptyStateText.Text" xml:space="preserve"><value>Choose a folder of photos to get started</value></data>
@@ -140,8 +142,27 @@
   <data name="PlayerNextButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Next slide</value></data>
   <data name="PlayerNextButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Next slide</value></data>
 
-  <!-- Window title (code-behind) -->
+  <!-- About dialog -->
+  <data name="AboutDialog.Title" xml:space="preserve"><value>About ClickTo: Slideshow</value></data>
+  <data name="AboutDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
+  <data name="AppDescriptionText" xml:space="preserve"><value>Turn a folder of photos into a slideshow from File Explorer.</value></data>
+
+  <!-- About dialog — diagnostics section -->
+  <data name="DiagnosticsHeading" xml:space="preserve"><value>Diagnostics</value></data>
+  <data name="CopyDiagnosticInfoButton.Content" xml:space="preserve"><value>Copy diagnostic info</value></data>
+  <data name="OpenLogsFolderButton.Content" xml:space="preserve"><value>Open logs folder</value></data>
+  <data name="ReportProblemButton.Content" xml:space="preserve"><value>Report a problem</value></data>
+  <data name="ReportProblemMailSubject" xml:space="preserve">
+    <value>ClickTo: Slideshow {0} — problem report</value>
+    <comment>{0} = version number, e.g. "1.0.0". Email subject line.</comment>
+  </data>
+
+  <!-- Window title / version (code-behind) -->
   <data name="WindowTitle" xml:space="preserve"><value>ClickTo: Slideshow</value></data>
+  <data name="AppVersionFormat" xml:space="preserve">
+    <value>ClickTo: Slideshow {0}</value>
+    <comment>{0} = version number, e.g. "1.2.0"</comment>
+  </data>
 
   <!-- Converters -->
   <data name="SlideCountSingular" xml:space="preserve"><value>1 slide</value></data>
@@ -168,5 +189,5 @@
   <data name="SaveProjectFileTypeLabel" xml:space="preserve"><value>ClickTo: Slideshow Project</value></data>
 
   <!-- Unhandled-exception fallback (App.xaml.cs) -->
-  <data name="UnexpectedErrorMessage" xml:space="preserve"><value>Something unexpected happened. Details were saved to a local log.</value></data>
+  <data name="UnexpectedErrorMessage" xml:space="preserve"><value>Something unexpected happened. Details were saved to a local log — see About &gt; Diagnostics.</value></data>
 </root>

@@ -97,6 +97,12 @@
                             </MenuFlyout>
                         </SplitButton.Flyout>
                     </SplitButton>
+                    <Button
+                        x:Uid="AboutButton"
+                        Style="{StaticResource IconButtonStyle}"
+                        Click="AboutButton_Click">
+                        <FontIcon Glyph="&#xE946;" FontSize="16"/>
+                    </Button>
                 </StackPanel>
             </Grid>
 
@@ -637,5 +643,63 @@
                 HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"
                 Foreground="White" FontSize="14"/>
         </Grid>
+
+        <!-- MIT requires the copyright/permission notice be included with distributed copies of
+             the software; the packages below all ship compiled into this app (or its shell
+             extension). Attribution text is fixed (only AppVersionText is data-bound), so it's
+             plain literal content rather than anything sourced from a converter or resource. -->
+        <ContentDialog
+            x:Name="AboutDialog"
+            x:Uid="AboutDialog"
+            DefaultButton="Close">
+            <ScrollViewer MaxHeight="400" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12" Width="420">
+                    <TextBlock TextWrapping="Wrap">
+                        <Run x:Name="AppVersionText"/>
+                        <LineBreak/>
+                        <Run x:Name="AppDescriptionRun"/>
+                    </TextBlock>
+
+                    <!-- Local-only diagnostics — nothing here is ever sent anywhere (no
+                         telemetry, no network calls, per CLAUDE.md). Just gives a user hitting a
+                         bug something to hand to support instead of "it just closed". -->
+                    <TextBlock x:Uid="DiagnosticsHeading" FontWeight="SemiBold"/>
+                    <StackPanel Spacing="8">
+                        <Button x:Uid="CopyDiagnosticInfoButton" Style="{StaticResource AccentButtonStyle}" Click="CopyDiagnosticInfoButton_Click" HorizontalAlignment="Stretch"/>
+                        <Button x:Uid="OpenLogsFolderButton" Style="{StaticResource AccentButtonStyle}" Click="OpenLogsFolderButton_Click" HorizontalAlignment="Stretch"/>
+                        <Button x:Uid="ReportProblemButton" Style="{StaticResource AccentButtonStyle}" Click="ReportProblemButton_Click" HorizontalAlignment="Stretch"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Third-party software" FontWeight="SemiBold"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12">
+                        DocumentFormat.OpenXml — Copyright © Microsoft Corporation. All rights reserved.
+                        <LineBreak/>
+                        CommunityToolkit.Mvvm — Copyright © .NET Foundation and Contributors
+                        <LineBreak/>
+                        Microsoft.Windows.ImplementationLibrary (WIL) — Copyright (c) Microsoft Corporation. All rights reserved.
+                    </TextBlock>
+
+                    <TextBlock Text="Each is licensed under the MIT License:" FontSize="12"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                        Permission is hereby granted, free of charge, to any person obtaining a copy of this
+                        software and associated documentation files (the "Software"), to deal in the Software
+                        without restriction, including without limitation the rights to use, copy, modify,
+                        merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+                        permit persons to whom the Software is furnished to do so, subject to the following
+                        conditions:
+                        <LineBreak/><LineBreak/>
+                        The above copyright notice and this permission notice shall be included in all
+                        copies or substantial portions of the Software.
+                        <LineBreak/><LineBreak/>
+                        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+                        INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+                        PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+                        HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+                        CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+                        OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+                    </TextBlock>
+                </StackPanel>
+            </ScrollViewer>
+        </ContentDialog>
     </Grid>
 </Window>

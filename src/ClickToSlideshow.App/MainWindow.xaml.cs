@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Windows.ApplicationModel.Resources;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.Storage.Streams;
@@ -65,6 +66,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         Title = ResourceLoader.GetString("WindowTitle");
+        AppDescriptionRun.Text = ResourceLoader.GetString("AppDescriptionText");
         var viewModel = new MainViewModel(DispatcherQueue);
         RootGrid.DataContext = viewModel;
 
@@ -308,6 +310,67 @@ public sealed partial class MainWindow : Window
     }
 
     private void CancelSaveButton_Click(object sender, RoutedEventArgs e) => _saveCts?.Cancel();
+
+    private async void AboutButton_Click(object sender, RoutedEventArgs e)
+    {
+        Version? version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        AppVersionText.Text = version is not null
+            ? string.Format(ResourceLoader.GetString("AppVersionFormat"), version.ToString(3))
+            : ResourceLoader.GetString("WindowTitle");
+
+        AboutDialog.XamlRoot = RootGrid.XamlRoot;
+        await AboutDialog.ShowAsync();
+    }
+
+    // Dedicated "Bureau of Stuff" support account, deliberately not the developer's personal
+    // address — shared across whatever future releases use the same account (matches
+    // Img2PDF.App and docs/store/clickto-slideshow-listing.md).
+    private const string SupportEmail = "thebureauofstuff@gmail.com";
+
+    private void CopyDiagnosticInfoButton_Click(object sender, RoutedEventArgs e)
+    {
+        var package = new DataPackage();
+        package.SetText(BuildDiagnosticInfo());
+        Clipboard.SetContent(package);
+    }
+
+    // Microsoft.UI.Xaml.dll's own assembly version does NOT track the WindowsAppSDK package
+    // version (confirmed in Img2PDF.App) — kept as a manually-updated constant instead of reading
+    // it off the assembly, so a version-specific bug report isn't actively misleading. Bump
+    // alongside the PackageReference versions in ClickToSlideshow.App.csproj.
+    private const string WindowsAppSdkVersion = "2.3.1";
+
+    private static string BuildDiagnosticInfo()
+    {
+        Version? appVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+
+        return string.Join(Environment.NewLine,
+            $"ClickTo: Slideshow {appVersion?.ToString(3) ?? "unknown"}",
+            $"Windows {Environment.OSVersion.Version}",
+            $"WindowsAppSDK {WindowsAppSdkVersion}");
+    }
+
+    private void OpenLogsFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppLog.LogDirectoryPath);
+            Process.Start(new ProcessStartInfo(AppLog.LogDirectoryPath) { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+            // Best-effort — nothing useful to recover into if Explorer itself won't launch.
+        }
+    }
+
+    private async void ReportProblemButton_Click(object sender, RoutedEventArgs e)
+    {
+        Version? appVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        string subject = Uri.EscapeDataString(
+            string.Format(ResourceLoader.GetString("ReportProblemMailSubject"), appVersion?.ToString(3) ?? "?"));
+
+        await Launcher.LaunchUriAsync(new Uri($"mailto:{SupportEmail}?subject={subject}"));
+    }
 
     private void OpenSavedFile_Click(object sender, RoutedEventArgs e)
     {
