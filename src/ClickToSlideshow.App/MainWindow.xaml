@@ -187,6 +187,20 @@
                                 <ComboBoxItem x:Uid="FitModeFillItem" Tag="Fill"/>
                             </ComboBox>
                         </StackPanel>
+                        <!-- The swatches' selection ring can't show a colour picked from the custom
+                             ColorPicker (it matches none of the ten), so this preview is the one
+                             place the active colour is always visible. -->
+                        <Ellipse
+                            x:Name="CurrentBackgroundColorPreview"
+                            Width="44"
+                            Height="44"
+                            VerticalAlignment="Center"
+                            Stroke="{ThemeResource AppPanelBorderBrush}"
+                            StrokeThickness="1">
+                            <Ellipse.Fill>
+                                <SolidColorBrush Color="{x:Bind ViewModel.BackgroundColor, Mode=OneWay}"/>
+                            </Ellipse.Fill>
+                        </Ellipse>
                         <StackPanel Spacing="4">
                             <TextBlock x:Uid="BackgroundColorLabel"/>
                             <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -708,7 +722,13 @@
                 BorderThickness="1"
                 CornerRadius="4"
                 Padding="12,8">
-                <ProgressBar x:Name="SaveProgressBar" Minimum="0" Maximum="100" Width="240" VerticalAlignment="Center"/>
+                <TextBlock x:Name="SaveProgressText" MinWidth="170" VerticalAlignment="Center"/>
+                <!-- Hand-built to match the runtime footer's 8px bars: ProgressBar's template
+                     ignored both Height and overrides of its track-height theme resources. -->
+                <Grid x:Name="SaveProgressTrack" Width="240" VerticalAlignment="Center">
+                    <Rectangle Height="8" RadiusX="4" RadiusY="4" Fill="{ThemeResource AppControlBorderBrush}"/>
+                    <Rectangle x:Name="SaveProgressFill" Height="8" Width="0" RadiusX="4" RadiusY="4" Fill="{ThemeResource AccentFillColorDefaultBrush}" HorizontalAlignment="Left"/>
+                </Grid>
                 <Button x:Uid="CancelSaveButton" Click="CancelSaveButton_Click"/>
             </StackPanel>
 
@@ -871,9 +891,15 @@
                         CommunityToolkit.Mvvm — Copyright © .NET Foundation and Contributors
                         <LineBreak/>
                         Microsoft.Windows.ImplementationLibrary (WIL) — Copyright (c) Microsoft Corporation. All rights reserved.
+                        <LineBreak/>
+                        NVorbis — Copyright (c) 2020 Andrew Ward
+                        <LineBreak/>
+                        Concentus.OggFile — Copyright (c) 2020 Andrew Ward and Logan Stromberg
+                        <LineBreak/>
+                        Concentus (Opus) — see the BSD licence below
                     </TextBlock>
 
-                    <TextBlock Text="Each is licensed under the MIT License:" FontSize="12"/>
+                    <TextBlock Text="Each, except Concentus, is licensed under the MIT License:" FontSize="12"/>
                     <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
                         Permission is hereby granted, free of charge, to any person obtaining a copy of this
                         software and associated documentation files (the "Software"), to deal in the Software
@@ -891,6 +917,39 @@
                         HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
                         CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
                         OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+                    </TextBlock>
+
+                    <TextBlock Text="Concentus is licensed under the following terms:" FontSize="12"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                        Copyright (c) by various holding parties, including (but not limited to): Skype
+                        Limited, Xiph.Org Foundation, CSIRO, Microsoft Corporation, Jean-Marc Valin, Gregory
+                        Maxwell, Mark Borgerding, Timothy B. Terriberry, Logan Stromberg. All rights are
+                        reserved by their respective holders.
+                        <LineBreak/><LineBreak/>
+                        Redistribution and use in source and binary forms, with or without modification, are
+                        permitted provided that the following conditions are met:
+                        <LineBreak/><LineBreak/>
+                        * Redistributions of source code must retain the above copyright notice, this list of
+                        conditions and the following disclaimer.
+                        <LineBreak/><LineBreak/>
+                        * Redistributions in binary form must reproduce the above copyright notice, this list
+                        of conditions and the following disclaimer in the documentation and/or other
+                        materials provided with the distribution.
+                        <LineBreak/><LineBreak/>
+                        * Neither the name of Internet Society, IETF or IETF Trust, nor the names of specific
+                        contributors, may be used to endorse or promote products derived from this software
+                        without specific prior written permission.
+                        <LineBreak/><LineBreak/>
+                        THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
+                        EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+                        OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT
+                        SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+                        INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+                        TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+                        BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+                        CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY
+                        WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+                        DAMAGE.
                     </TextBlock>
                 </StackPanel>
             </ScrollViewer>

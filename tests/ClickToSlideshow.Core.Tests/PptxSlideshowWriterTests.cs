@@ -134,6 +134,57 @@ public class PptxSlideshowWriterTests : IDisposable
         Assert.Equal(90 * 60000, picture.ShapeProperties!.Transform2D!.Rotation!.Value);
     }
 
+    [Fact]
+    public async Task WriteAsync_SlideWithTransition_CarriesConfiguredDurationAsPowerPointDurAttribute()
+    {
+        // The configured length used to be written as a made-up <p:extLst> element that PowerPoint
+        // ignored (it showed its 0.5s default). 800ms is deliberately not that default.
+        SlideshowProject project = await BuildProjectAsync(withAudio: false);
+        project.TransitionMs = 800;
+
+        await PptxSlideshowWriter.WriteAsync(project, PptxPath);
+
+        using PresentationDocument document = PresentationDocument.Open(PptxPath, isEditable: false);
+        SlidePart secondSlide = document.PresentationPart!.SlideParts.ElementAt(1);
+        var slideXml = System.Xml.Linq.XDocument.Parse(secondSlide.Slide!.OuterXml);
+
+        System.Xml.Linq.XNamespace mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+        System.Xml.Linq.XNamespace p = "http://schemas.openxmlformats.org/presentationml/2006/main";
+        System.Xml.Linq.XNamespace p14 = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+        System.Xml.Linq.XElement alternate = slideXml.Root!.Element(mc + "AlternateContent")!;
+
+        Assert.Equal("800", (string?)alternate.Element(mc + "Choice")!.Element(p + "transition")!.Attribute(p14 + "dur"));
+        Assert.Null(alternate.Element(mc + "Fallback")!.Element(p + "transition")!.Attribute(p14 + "dur"));
+    }
+
+    [Fact]
+    public async Task WriteAsync_TwoAudioTracks_EmbedsOneMp3CoveringTheWholeShow()
+    {
+        // Slides run 3000 + 4000 + 500 (one transition gap) = 7500ms. Track 1 alone is 3s, so an
+        // embedded soundtrack close to 7.5s can only be the two tracks joined; the previous
+        // writer embedded track 1 alone (and its original bytes, whatever their format).
+        SlideshowProject project = await BuildProjectAsync(withAudio: false);
+        project.AudioTracks.Add(new AudioTrack { SourcePath = await WriteTestWavAsync("one.wav", seconds: 3), DurationMs = 3000 });
+        project.AudioTracks.Add(new AudioTrack { SourcePath = await WriteTestWavAsync("two.wav", seconds: 4), DurationMs = 4000 });
+
+        await PptxSlideshowWriter.WriteAsync(project, PptxPath);
+
+        string extractedPath = Path.Combine(_tempDirectory, "extracted.mp3");
+        using (PresentationDocument document = PresentationDocument.Open(PptxPath, isEditable: false))
+        {
+            DataPart soundtrack = Assert.Single(document.DataParts, part => part.ContentType.StartsWith("audio/"));
+            Assert.Equal("audio/mpeg", soundtrack.ContentType);
+
+            using Stream source = soundtrack.GetStream();
+            using FileStream destination = File.Create(extractedPath);
+            source.CopyTo(destination);
+        }
+
+        StorageFile extracted = await StorageFile.GetFileFromPathAsync(extractedPath);
+        var track = await Windows.Media.Editing.BackgroundAudioTrack.CreateFromFileAsync(extracted);
+        Assert.InRange(track.OriginalDuration.TotalMilliseconds, 7300, 7800);
+    }
+
     private async Task<SlideshowProject> BuildProjectAsync(bool withAudio)
     {
         string firstImagePath = await WriteTestJpegAsync("first.jpg", 200, 100);
@@ -155,7 +206,7 @@ public class PptxSlideshowWriterTests : IDisposable
 
         if (withAudio)
         {
-            string audioPath = await WriteTestWavAsync("track.wav");
+            string audioPath = await WriteTestWavAsync("track.wav", seconds: 5);
             project.AudioTracks.Add(new AudioTrack { SourcePath = audioPath, DurationMs = 5000 });
         }
 
@@ -178,18 +229,36 @@ public class PptxSlideshowWriterTests : IDisposable
         return path;
     }
 
-    // A minimal-but-real WAV file: MediaDataPart.FeedData just copies bytes into the package, so
-    // this never needs to actually decode — only File.OpenRead needs to succeed.
-    private async Task<string> WriteTestWavAsync(string fileName)
+    // Real, decodable audio: the writer renders a soundtrack through Media Foundation, so a
+    // header-only stub no longer works. A 440 Hz tone of the requested length, 16-bit mono 44.1 kHz.
+    private async Task<string> WriteTestWavAsync(string fileName, int seconds)
     {
+        const int SampleRate = 44100;
         string path = Path.Combine(_tempDirectory, fileName);
-        byte[] silentPcmWav =
-        [
-            0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6D, 0x74, 0x20,
-            0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x44, 0xAC, 0x00, 0x00, 0x88, 0x58, 0x01, 0x00,
-            0x02, 0x00, 0x10, 0x00, 0x64, 0x61, 0x74, 0x61, 0x00, 0x00, 0x00, 0x00,
-        ];
-        await File.WriteAllBytesAsync(path, silentPcmWav);
+        int sampleCount = SampleRate * seconds;
+
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.ASCII, leaveOpen: true))
+        {
+            writer.Write("RIFF"u8);
+            writer.Write(36 + sampleCount * 2);
+            writer.Write("WAVEfmt "u8);
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(SampleRate);
+            writer.Write(SampleRate * 2);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write("data"u8);
+            writer.Write(sampleCount * 2);
+            for (int i = 0; i < sampleCount; i++)
+            {
+                writer.Write((short)(Math.Sin(2 * Math.PI * 440 * i / SampleRate) * 8000));
+            }
+        }
+
+        await File.WriteAllBytesAsync(path, stream.ToArray());
         return path;
     }
 }

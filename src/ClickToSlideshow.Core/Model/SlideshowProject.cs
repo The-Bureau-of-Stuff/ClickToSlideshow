@@ -46,9 +46,23 @@ public sealed class Slide
 
 public sealed class AudioTrack
 {
+    private readonly string? _playablePath;
+
+    /// <summary>The user's file. This is what project files and PPTX metadata point at.</summary>
     public required string SourcePath { get; init; }
 
     public required int DurationMs { get; init; }
+
+    /// <summary>
+    /// The file Media Foundation can open: <see cref="SourcePath"/> itself, unless it's a format
+    /// Windows can't decode (Ogg/Opus), in which case a decoded temp copy. Everything that plays,
+    /// mixes or measures audio reads this; only persistence reads <see cref="SourcePath"/>.
+    /// </summary>
+    public string PlayablePath
+    {
+        get => _playablePath ?? SourcePath;
+        init => _playablePath = value;
+    }
 }
 
 public sealed class SlideshowProject

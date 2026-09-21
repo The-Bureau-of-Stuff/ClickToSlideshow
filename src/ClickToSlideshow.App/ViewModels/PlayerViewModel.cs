@@ -52,7 +52,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         {
             _audioPlayer = new MediaPlayer();
             _audioPlayer.MediaEnded += OnAudioTrackEnded;
-            _audioPlayer.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[0].SourcePath));
+            _audioPlayer.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[0].PlayablePath));
         }
     }
 
@@ -262,7 +262,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         }
 
         _currentAudioTrackIndex = nextIndex;
-        sender.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[nextIndex].SourcePath));
+        sender.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[nextIndex].PlayablePath));
         sender.Play();
     }
 

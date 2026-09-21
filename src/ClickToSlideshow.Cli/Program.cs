@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using ClickToSlideshow.Core;
+using ClickToSlideshow.Core.Audio;
 using ClickToSlideshow.Core.Imaging;
 using ClickToSlideshow.Core.Model;
 using Windows.Storage;
@@ -100,11 +101,13 @@ foreach (string path in imagePaths)
 var audioTracks = new List<AudioTrack>();
 if (audioPath is not null)
 {
-    StorageFile audioFile = await StorageFile.GetFileFromPathAsync(audioPath);
+    string playablePath = await OggAudioTranscoder.GetPlayablePathAsync(audioPath);
+    StorageFile audioFile = await StorageFile.GetFileFromPathAsync(playablePath);
     MusicProperties musicProperties = await audioFile.Properties.GetMusicPropertiesAsync();
     audioTracks.Add(new AudioTrack
     {
         SourcePath = audioPath,
+        PlayablePath = playablePath,
         DurationMs = (int)musicProperties.Duration.TotalMilliseconds,
     });
 }

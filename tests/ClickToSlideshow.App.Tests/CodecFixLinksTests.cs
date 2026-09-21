@@ -13,6 +13,9 @@ public class CodecFixLinksTests
     [InlineData(".heif", "HeifCodecMissingMessage")]
     [InlineData(".HEIC", "HeifCodecMissingMessage")]
     [InlineData(".webp", "WebpCodecMissingMessage")]
+    [InlineData(".cr2", "RawCodecMissingMessage")]
+    [InlineData(".NEF", "RawCodecMissingMessage")]
+    [InlineData(".dng", "RawCodecMissingMessage")]
     public void KnownOptionalCodecExtension_ReturnsMessageKeyAndMatchingStoreLink(string extension, string expectedMessageKey)
     {
         var fixLink = CodecFixLinks.GetFixLink(extension);

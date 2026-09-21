@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Xml.Linq;
+using ClickToSlideshow.Core.Audio;
 using ClickToSlideshow.Core.Imaging;
 using ClickToSlideshow.Core.Model;
 using ClickToSlideshow.Core.Serialization;
@@ -16,14 +17,14 @@ namespace ClickToSlideshow.Core.Pptx;
 
 /// <summary>
 /// Writes a <see cref="SlideshowProject"/> to PPTX (spec §4.8): one full-bleed picture per
-/// slide, the §4.6 transition mapping, a single background audio track spanning the whole show,
+/// slide, the §4.6 transition mapping, one background audio track spanning the whole show,
 /// per-slide notes, and the project JSON embedded as a custom XML part for round-trip via
 /// <see cref="PptxProjectReader"/>. Confirmed against real PowerPoint (2026-09-03) — opens
 /// cleanly (no repair prompt), correct slide order/rotation/transition types/advance timing,
 /// and the background-audio timing tree survives Slide Show playback without error. See
 /// docs/CURRENT_APPLICATION.md's M5 entry for the two real bugs that check caught (neither
 /// showed up in <see cref="DocumentFormat.OpenXml.Validation.OpenXmlValidator"/> or the
-/// round-trip test) and the one still-open gap (transition effect duration).
+/// round-trip test). Transition effect duration confirmed via PowerPoint's own object model.
 /// </summary>
 public static class PptxSlideshowWriter
 {
@@ -64,11 +65,9 @@ public static class PptxSlideshowWriter
             SlideLayoutPart layoutPart = CreateMasterLayoutAndTheme(presentationPart);
             NotesMasterPart notesMasterPart = CreateNotesMaster(presentationPart);
 
-            // Known gap (user-confirmed scope cut): only the first track is embedded, unlike the
-            // MP4 exporter's multi-track Loop/Trim sequencing — see docs/CURRENT_APPLICATION.md.
             MediaDataPart? backgroundAudioPart = renderProject.AudioTracks.Count == 0
                 ? null
-                : CreateBackgroundAudioMediaPart(document, renderProject.AudioTracks[0], cancellationToken);
+                : await CreateBackgroundAudioMediaPartAsync(document, renderProject, cancellationToken);
 
             presentationPart.Presentation.SlideIdList = new P.SlideIdList();
             presentationPart.Presentation.SlideMasterIdList = new P.SlideMasterIdList(
@@ -249,7 +248,10 @@ public static class PptxSlideshowWriter
 
         if (backgroundAudioOnThisSlide is { } mediaDataPart)
         {
+            // PowerPoint writes both relationships to the same media part; without the second
+            // (the "media" one) it treats the audio as an unloadable link and never plays it.
             AudioReferenceRelationship audioRelationship = slidePart.AddAudioReferenceRelationship(mediaDataPart);
+            MediaReferenceRelationship mediaRelationship = slidePart.AddMediaReferenceRelationship(mediaDataPart);
 
             uint audioShapeId = nextShapeId++;
             ImagePart iconPart = slidePart.AddImagePart(ImagePartType.Png);
@@ -258,7 +260,8 @@ public static class PptxSlideshowWriter
                 iconPart.FeedData(iconStream);
             }
 
-            shapeTree.Append(BuildAudioIconPicture(audioShapeId, slidePart.GetIdOfPart(iconPart), audioRelationship.Id!));
+            shapeTree.Append(BuildAudioIconPicture(
+                audioShapeId, slidePart.GetIdOfPart(iconPart), audioRelationship.Id!, mediaRelationship.Id!));
             slidePart.Slide = BuildSlide(shapeTree, BuildTransitionForSlide(project, slideIndex), audioShapeId);
         }
         else
@@ -271,7 +274,7 @@ public static class PptxSlideshowWriter
         return slidePart;
     }
 
-    private static P.Slide BuildSlide(P.ShapeTree shapeTree, P.Transition? transition, uint? audioShapeIdForTiming)
+    private static P.Slide BuildSlide(P.ShapeTree shapeTree, OpenXmlElement? transition, uint? audioShapeIdForTiming)
     {
         var slide = new P.Slide(new P.CommonSlideData(shapeTree));
 
@@ -352,7 +355,7 @@ public static class PptxSlideshowWriter
     /// There is no PPTX equivalent for "fade-out at the end" (no slide follows the last one) —
     /// a deliberate scope cut, not a silent omission.
     /// </summary>
-    private static P.Transition BuildTransitionForSlide(SlideshowProject project, int slideIndex)
+    private static OpenXmlElement BuildTransitionForSlide(SlideshowProject project, int slideIndex)
     {
         int displayMs = project.Slides[slideIndex].DurationMs ?? project.DefaultSlideMs;
         var transition = new P.Transition { AdvanceAfterTime = displayMs.ToString() };
@@ -364,35 +367,35 @@ public static class PptxSlideshowWriter
         }
 
         OpenXmlElement? effect = BuildTransitionEffectElement(project.TransitionInto(slideIndex));
-        if (effect is not null)
+        if (effect is null)
         {
-            transition.Append(effect);
-            transition.Append(BuildTransitionDurationExtensionList(project.TransitionMs));
+            return transition;
         }
 
-        return transition;
+        transition.Append(effect);
+        return WithEffectDuration(transition, project.TransitionMs);
     }
 
-    // Transition.Duration (the SDK's own convenience property for "how long the transition
-    // effect itself takes") serializes as a bare p14:dur *attribute*, which OpenXmlValidator
-    // rejects — confirmed by running it, not assumed. Real PPTX (and the schema) wants this as
-    // an extension *element* inside <p:extLst> instead; built manually since no strongly-typed
-    // wrapper for it exists in this SDK version (confirmed by reflecting the assembly — see
-    // docs/CURRENT_APPLICATION.md).
-    //
-    // Known gap: opening the result in real Office 365 PowerPoint shows the transition's own
-    // Duration as its default 0.50s, not transitionMs — the advTm slide-display timing and the
-    // transition *type* both come through correctly, only this effect-length value doesn't. The
-    // GUID below was recalled from memory rather than verified against current Office
-    // documentation and is the leading suspect (a newer/different extension may be what this
-    // PowerPoint build actually reads for its 0.01s-precision duration control). Flagged, not
-    // guessed at further — see docs/CURRENT_APPLICATION.md's M5 entry.
-    private static P.ExtensionList BuildTransitionDurationExtensionList(int transitionMs)
+    private const string PowerPoint2010Namespace = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+
+    private const string MarkupCompatibilityNamespace = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+
+    // The transition's own length is the p14:dur *attribute* on <p:transition>
+    // (MS-PPTX 2.3.2.3), which only PowerPoint 2010+ understands — so PowerPoint itself writes
+    // it inside mc:AlternateContent with a plain fallback for older readers, and so do we. An
+    // earlier version put a <p14:dur> element in a made-up <p:extLst> instead; PowerPoint ignored
+    // it and showed its default 0.5s whatever was configured.
+    private static AlternateContent WithEffectDuration(P.Transition transition, int transitionMs)
     {
-        var extension = new P.Extension { Uri = "{EAA6730D-0743-4B7B-BFB1-B6FBFC0E5A2C}" };
-        extension.InnerXml =
-            $"""<p14:dur xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" val="{transitionMs}"/>""";
-        return new P.ExtensionList(extension);
+        var timed = (P.Transition)transition.CloneNode(deep: true);
+        timed.SetAttribute(new OpenXmlAttribute("p14", "dur", PowerPoint2010Namespace, transitionMs.ToString()));
+
+        var choice = new AlternateContentChoice(timed) { Requires = "p14" };
+        choice.AddNamespaceDeclaration("p14", PowerPoint2010Namespace);
+
+        var alternateContent = new AlternateContent(choice, new AlternateContentFallback(transition));
+        alternateContent.AddNamespaceDeclaration("mc", MarkupCompatibilityNamespace);
+        return alternateContent;
     }
 
     private static OpenXmlElement? BuildTransitionEffectElement(TransitionKind kind) => kind switch
@@ -414,92 +417,68 @@ public static class PptxSlideshowWriter
     }
 
     /// <summary>
-    /// One track only (user-confirmed scope cut — see <see cref="WriteAsync"/>'s call site),
-    /// added to the package's shared media store and referenced from slide 1. The `.flac`
-    /// extension has no matching <see cref="MediaDataPartType"/> member, so it goes through the
-    /// content-type overload instead of the enum.
+    /// All tracks mixed into one show-length MP3 (see <see cref="SoundtrackRenderer"/>), added to
+    /// the package's shared media store and referenced from slide 1. Never the source files
+    /// themselves: a recipient without a decoder for the original format would get silence.
     /// </summary>
-    private static MediaDataPart CreateBackgroundAudioMediaPart(
-        PresentationDocument document, AudioTrack track, CancellationToken cancellationToken)
+    private static async Task<MediaDataPart> CreateBackgroundAudioMediaPartAsync(
+        PresentationDocument document, SlideshowProject project, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        string extension = Path.GetExtension(track.SourcePath).ToLowerInvariant();
-        MediaDataPart mediaDataPart = extension switch
+        string soundtrackPath = Path.Combine(Path.GetTempPath(), "ClickToSlideshow", $"{Guid.NewGuid()}.mp3");
+        try
         {
-            ".mp3" => document.CreateMediaDataPart(MediaDataPartType.Mp3),
-            ".wav" => document.CreateMediaDataPart(MediaDataPartType.Wav),
-            _ => document.CreateMediaDataPart("audio/flac", ".flac"),
-        };
+            await SoundtrackRenderer.RenderMp3Async(project, soundtrackPath, cancellationToken);
 
-        using (Stream sourceStream = File.OpenRead(track.SourcePath))
-        {
-            mediaDataPart.FeedData(sourceStream);
+            // The SDK's own Mp3 member labels the part "audio/mp3"; PowerPoint itself writes the
+            // registered "audio/mpeg".
+            MediaDataPart mediaDataPart = document.CreateMediaDataPart("audio/mpeg", ".mp3");
+            using (Stream soundtrackStream = File.OpenRead(soundtrackPath))
+            {
+                mediaDataPart.FeedData(soundtrackStream);
+            }
+
+            return mediaDataPart;
         }
-
-        return mediaDataPart;
+        finally
+        {
+            File.Delete(soundtrackPath);
+        }
     }
 
     /// <summary>
-    /// PowerPoint's own "media play across slides" timing shape: a hidden audio-icon shape
-    /// referencing the media, played once from a <c>&lt;p:timing&gt;</c> tree structured exactly
-    /// like what PowerPoint itself emits for that feature. This is the "genuinely awkward" piece
-    /// spec §4.8 calls out — built from the strongly-typed OpenXml SDK classes where they exist.
-    /// Confirmed in real PowerPoint (2026-09-03): the audio shape survives as a real object
-    /// (checked via the Selection Pane) and Slide Show mode plays through all slides with no
-    /// crash or error — audibility itself wasn't independently confirmed that pass.
+    /// PowerPoint's own "play across slides, start automatically, hide during show" timing tree
+    /// for the audio shape. Copied from a file PowerPoint itself saved after being set up that way
+    /// through its object model (only the shape id substituted): an earlier hand-built,
+    /// simplified tree opened without complaint but PowerPoint read none of it as media playback
+    /// (PlayOnEntry/StopAfterSlides empty). 999 slides is what its UI writes for "across slides".
     /// </summary>
-    private static P.Timing BuildBackgroundAudioTiming(uint audioShapeId)
+    private static P.Timing BuildBackgroundAudioTiming(uint audioShapeId) => new(
+        $"""
+        <p:timing xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="5" presetID="1" presetClass="mediacall" presetSubtype="0" fill="hold" nodeType="afterEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:cmd type="call" cmd="playFrom(0.0)"><p:cBhvr><p:cTn id="6" dur="1" fill="hold"/><p:tgtEl><p:spTgt spid="{audioShapeId}"/></p:tgtEl></p:cBhvr></p:cmd></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq><p:audio><p:cMediaNode vol="80000" numSld="999" showWhenStopped="0"><p:cTn id="7" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:endCondLst><p:cond evt="onStopAudio" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:endCondLst></p:cTn><p:tgtEl><p:spTgt spid="{audioShapeId}"/></p:tgtEl></p:cMediaNode></p:audio></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>
+        """);
+
+    // The shape mirrors what PowerPoint writes for embedded audio: a media hyperlink, the
+    // audioFile link, and the p14:media embed (extension DAA4B4D4-...) pointing at the same media
+    // part. Not marked hidden — the timing tree's showWhenStopped="0" is PowerPoint's own "hide
+    // during show", and the icon image is transparent anyway.
+    private static P.Picture BuildAudioIconPicture(
+        uint id, string iconImageRelationshipId, string audioRelationshipId, string mediaRelationshipId)
     {
-        var audioStartTime = new P.CommonTimeNode
-        {
-            Id = 4,
-            Fill = P.TimeNodeFillValues.Hold,
-            Display = false,
-            StartConditionList = new P.StartConditionList(new P.Condition { Delay = "0" }),
-        };
-        var audio = new P.Audio(new P.CommonMediaNode(
-            audioStartTime,
-            new P.TargetElement(new P.ShapeTarget { ShapeId = audioShapeId.ToString() })));
-
-        var playNodeTime = new P.CommonTimeNode
-        {
-            Id = 3,
-            Fill = P.TimeNodeFillValues.Hold,
-            StartConditionList = new P.StartConditionList(new P.Condition { Delay = "0" }),
-            ChildTimeNodeList = new P.ChildTimeNodeList(audio),
-        };
-        var playNode = new P.ParallelTimeNode(playNodeTime);
-
-        var sequenceTime = new P.CommonTimeNode { Id = 2, Duration = "indefinite", ChildTimeNodeList = new P.ChildTimeNodeList(playNode) };
-        var sequence = new P.SequenceTimeNode(sequenceTime) { Concurrent = true, NextAction = P.NextActionValues.Seek };
-
-        var rootTime = new P.CommonTimeNode
-        {
-            Id = 1,
-            Duration = "indefinite",
-            Restart = P.TimeNodeRestartValues.Never,
-            NodeType = P.TimeNodeValues.TmingRoot,
-            ChildTimeNodeList = new P.ChildTimeNodeList(sequence),
-        };
-        var root = new P.ParallelTimeNode(rootTime);
-
-        return new P.Timing(new P.TimeNodeList(root));
-    }
-
-    private static P.Picture BuildAudioIconPicture(uint id, string iconImageRelationshipId, string audioRelationshipId)
-    {
-        var nvPr = new P.ApplicationNonVisualDrawingProperties();
-        nvPr.Append(new A.AudioFromFile { Link = audioRelationshipId });
+        var nvPr = new P.ApplicationNonVisualDrawingProperties(new A.AudioFromFile { Link = audioRelationshipId });
+        nvPr.Append(new P.ApplicationNonVisualDrawingPropertiesExtensionList(
+            new P.ApplicationNonVisualDrawingPropertiesExtension(
+                new DocumentFormat.OpenXml.Office2010.PowerPoint.Media { Embed = mediaRelationshipId })
+            { Uri = "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}" }));
 
         return new P.Picture(
             new P.NonVisualPictureProperties(
-                new P.NonVisualDrawingProperties { Id = id, Name = "Background audio", Hidden = true },
-                new P.NonVisualPictureDrawingProperties(),
+                new P.NonVisualDrawingProperties(new A.HyperlinkOnClick { Id = "", Action = "ppaction://media" })
+                { Id = id, Name = "Background audio" },
+                new P.NonVisualPictureDrawingProperties(new A.PictureLocks { NoChangeAspect = true }),
                 nvPr),
             new P.BlipFill(new A.Blip { Embed = iconImageRelationshipId }, new A.Stretch(new A.FillRectangle())),
             new P.ShapeProperties(
-                new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = 914400, Cy = 914400 }),
+                new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = 406400, Cy = 406400 }),
                 new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle }));
     }
 

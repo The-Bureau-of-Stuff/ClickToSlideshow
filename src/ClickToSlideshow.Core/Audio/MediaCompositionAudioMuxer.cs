@@ -24,7 +24,11 @@ namespace ClickToSlideshow.Core.Audio;
 public sealed class MediaCompositionAudioMuxer : IAudioMuxer
 {
     public async Task MuxAsync(
-        string videoOnlyPath, SlideshowProject project, string outputPath, CancellationToken cancellationToken = default)
+        string videoOnlyPath,
+        SlideshowProject project,
+        string outputPath,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (project.AudioTracks.Count == 0)
         {
@@ -41,12 +45,7 @@ public sealed class MediaCompositionAudioMuxer : IAudioMuxer
 
         MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(ResolutionQuality.Resolve(project.Resolution));
 
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
-        File.WriteAllBytes(outputPath, []);
-        StorageFile outputFile = await StorageFile.GetFileFromPathAsync(outputPath);
-
-        await composition.RenderToFileAsync(outputFile, MediaTrimmingPreference.Precise, profile)
-            .AsTask(cancellationToken);
+        await CompositionFileRenderer.RenderAsync(composition, outputPath, profile, progress, cancellationToken);
     }
 
     /// <summary>
@@ -58,7 +57,7 @@ public sealed class MediaCompositionAudioMuxer : IAudioMuxer
     /// explicit trimming code either — only Loop's shorter-than-show case needs extra tracks
     /// added at all.
     /// </summary>
-    private static Task AddBackgroundAudioAsync(
+    internal static Task AddBackgroundAudioAsync(
         MediaComposition composition, SlideshowProject project, CancellationToken cancellationToken)
     {
         long runtimeMs = (long)project.Runtime.TotalMilliseconds;
@@ -76,7 +75,7 @@ public sealed class MediaCompositionAudioMuxer : IAudioMuxer
         foreach (AudioTrack track in tracks)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            StorageFile file = await StorageFile.GetFileFromPathAsync(track.SourcePath);
+            StorageFile file = await StorageFile.GetFileFromPathAsync(track.PlayablePath);
             BackgroundAudioTrack backgroundTrack = await BackgroundAudioTrack.CreateFromFileAsync(file);
             backgroundTrack.Delay = cursor;
             composition.BackgroundAudioTracks.Add(backgroundTrack);
@@ -94,7 +93,7 @@ public sealed class MediaCompositionAudioMuxer : IAudioMuxer
             foreach (AudioTrack track in tracks)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                StorageFile file = await StorageFile.GetFileFromPathAsync(track.SourcePath);
+                StorageFile file = await StorageFile.GetFileFromPathAsync(track.PlayablePath);
                 BackgroundAudioTrack backgroundTrack = await BackgroundAudioTrack.CreateFromFileAsync(file);
                 backgroundTrack.Delay = cursor;
                 composition.BackgroundAudioTracks.Add(backgroundTrack);

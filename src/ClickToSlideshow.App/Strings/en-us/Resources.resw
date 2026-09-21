@@ -83,6 +83,9 @@
   <data name="SavePptxItem.Text" xml:space="preserve"><value>PowerPoint (PPTX)&#8230;</value></data>
   <data name="SaveProjectItem.Text" xml:space="preserve"><value>Project (JSON)&#8230;</value></data>
   <data name="CancelSaveButton.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="SaveProgressFramesFormat" xml:space="preserve"><value>Rendering slides&#8230; {0}%</value></data>
+  <data name="SaveProgressAudioFormat" xml:space="preserve"><value>Adding music&#8230; {0}%</value></data>
+  <data name="CurrentBackgroundColorPreview.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Current background colour</value></data>
   <data name="SaveSuccessInfoBar.Title" xml:space="preserve"><value>Saved</value></data>
   <data name="OpenSavedFileButton.Content" xml:space="preserve"><value>Open</value></data>
   <data name="ShowInFolderButton.Content" xml:space="preserve"><value>Show in folder</value></data>
@@ -187,8 +190,13 @@
     <value>{0} audio track(s) could not be found and were skipped: {1}</value>
     <comment>{0} = count, {1} = comma-separated file names — shown after opening a project whose audio source(s) moved or were deleted</comment>
   </data>
+  <data name="UndecodableAudioFormat" xml:space="preserve">
+    <value>{0} audio file(s) could not be read and were skipped: {1}</value>
+    <comment>{0} = count, {1} = comma-separated file names — an .ogg/.opus file that is corrupt or not really Ogg audio</comment>
+  </data>
   <data name="SourceFileMissingMessage" xml:space="preserve"><value>This file could not be found — it may have moved or been deleted.</value></data>
   <data name="HeifCodecMissingMessage" xml:space="preserve"><value>This HEIC photo needs two components from the Microsoft Store to open: "HEIF Image Extensions" and a separate HEVC decoder ("HEVC Video Extensions", or the free "HEVC Video Extensions from Device Manufacturer" if your PC's maker preinstalled it). Install both, then reload this file.</value></data>
+  <data name="RawCodecMissingMessage" xml:space="preserve"><value>This camera RAW photo needs the free "Raw Image Extension" app from the Microsoft Store to open. Install it, then reload this file.</value></data>
   <data name="WebpCodecMissingMessage" xml:space="preserve"><value>This WEBP photo needs the "Webp Image Extensions" app from the Microsoft Store to open. Install it, then reload this file.</value></data>
   <data name="CodecMissingLinkButton.Content" xml:space="preserve"><value>Open Microsoft Store</value></data>
   <data name="SaveVideoFileTypeLabel" xml:space="preserve"><value>MP4 Video</value></data>

@@ -1,5 +1,6 @@
 using System.Text;
 using ClickToSlideshow.App.Diagnostics;
+using ClickToSlideshow.Core.Audio;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.ApplicationModel.Resources;
 
@@ -15,6 +16,7 @@ public partial class App : Application
     {
         InitializeComponent();
         AppLog.PruneOldLogs();
+        OggAudioTranscoder.PruneStaleCache(TimeSpan.FromDays(7));
         UnhandledException += OnUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
     }

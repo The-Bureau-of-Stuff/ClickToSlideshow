@@ -22,7 +22,7 @@
   <Identity
     Name="TheBureauofStuff.ClickToSlideshow"
     Publisher="CN=00109DDA-AEA6-4FB8-A028-21E22975EBFF"
-    Version="0.4.2.0" />
+    Version="0.5.2.0" />
 
   <Properties>
     <!-- Must match a name reserved in Partner Center character-for-character, or

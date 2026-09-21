@@ -157,11 +157,38 @@ namespace
         return contents;
     }
 
-    // Used by GetState only, which spec §10 requires to return quickly regardless of selection
-    // size — a folder counts as usable without scanning its contents (a single is_directory stat).
-    // Invoke does the real, possibly-empty check via ExpandFolder and no-ops safely if nothing
-    // supported turns up inside, so a folder with no images/audio just shows the menu item and
-    // does nothing on click rather than stalling Explorer to rule that out up front.
+    // Spec §10 requires GetState to return quickly whatever the folder, so the look inside is
+    // bounded: it ends at the first supported file, and a folder with no match in its first
+    // entries is shown anyway (Invoke does the full check) rather than risk a slow scan of a huge
+    // or network folder. Directory enumeration order is arbitrary, so this can only ever err
+    // towards showing the entry, never towards hiding it for a folder that has something usable.
+    constexpr int MaxFolderEntriesScanned = 100;
+
+    bool FolderMayContainSupportedFile(const std::filesystem::path& folder)
+    {
+        std::error_code ec;
+        std::filesystem::directory_iterator entries(folder, ec);
+        if (ec)
+        {
+            return true;
+        }
+
+        int scanned = 0;
+        for (; entries != std::filesystem::directory_iterator(); entries.increment(ec))
+        {
+            if (IsSupportedFile(entries->path()) || ++scanned >= MaxFolderEntriesScanned)
+            {
+                return true;
+            }
+        }
+
+        // An enumeration cut short by an error (folder became unavailable) fails open too.
+        return static_cast<bool>(ec);
+    }
+
+    // Used by GetState only. A folder counts as usable when something supported may be directly
+    // inside it (non-recursive, matching Invoke's ExpandFolder), so right-clicking a folder with
+    // no photos or music doesn't offer a menu item that would do nothing.
     bool IsUsableSelection(const std::wstring& path)
     {
         std::filesystem::path p(path);
@@ -171,7 +198,7 @@ namespace
         }
 
         std::error_code ec;
-        return std::filesystem::is_directory(p, ec);
+        return std::filesystem::is_directory(p, ec) && FolderMayContainSupportedFile(p);
     }
 
     std::filesystem::path GetTempDir()

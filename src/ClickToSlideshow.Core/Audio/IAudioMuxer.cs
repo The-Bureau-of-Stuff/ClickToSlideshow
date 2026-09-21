@@ -11,5 +11,9 @@ namespace ClickToSlideshow.Core.Audio;
 public interface IAudioMuxer
 {
     Task MuxAsync(
-        string videoOnlyPath, SlideshowProject project, string outputPath, CancellationToken cancellationToken = default);
+        string videoOnlyPath,
+        SlideshowProject project,
+        string outputPath,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default);
 }

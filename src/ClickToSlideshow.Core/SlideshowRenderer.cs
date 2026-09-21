@@ -15,26 +15,28 @@ public static class SlideshowRenderer
         SlideshowProject project,
         string outputPath,
         IAudioMuxer? audioMuxer = null,
-        IProgress<double>? progress = null,
+        IProgress<RenderProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         SlideshowProject effective = EffectiveProject(project);
+        IProgress<double>? frameProgress = ForPhase(progress, RenderPhase.Frames);
 
         try
         {
             if (effective.AudioTracks.Count == 0)
             {
-                await Mp4VideoRenderer.RenderVideoOnlyAsync(effective, outputPath, progress, cancellationToken);
+                await Mp4VideoRenderer.RenderVideoOnlyAsync(effective, outputPath, frameProgress, cancellationToken);
                 return;
             }
 
             string videoOnlyPath = Path.Combine(Path.GetTempPath(), "ClickToSlideshow", $"{Guid.NewGuid()}.mp4");
             try
             {
-                await Mp4VideoRenderer.RenderVideoOnlyAsync(effective, videoOnlyPath, progress, cancellationToken);
+                await Mp4VideoRenderer.RenderVideoOnlyAsync(effective, videoOnlyPath, frameProgress, cancellationToken);
 
                 IAudioMuxer muxer = audioMuxer ?? new MediaCompositionAudioMuxer();
-                await muxer.MuxAsync(videoOnlyPath, effective, outputPath, cancellationToken);
+                await muxer.MuxAsync(
+                    videoOnlyPath, effective, outputPath, ForPhase(progress, RenderPhase.Audio), cancellationToken);
             }
             finally
             {
@@ -62,6 +64,9 @@ public static class SlideshowRenderer
             throw;
         }
     }
+
+    private static IProgress<double>? ForPhase(IProgress<RenderProgress>? progress, RenderPhase phase) =>
+        progress is null ? null : new Progress<double>(fraction => progress.Report(new RenderProgress(phase, fraction)));
 
     /// <summary>
     /// The project actually used for rendering or playback: always an independent clone of

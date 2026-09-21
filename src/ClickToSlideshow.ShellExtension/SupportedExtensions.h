@@ -13,11 +13,13 @@ namespace ClickToSlideshow::ShellExtension
     // classify image-vs-audio (spec §4.1) — the App owns that, since files added from inside
     // the app go through the same classification and duplicating the audio table into C++
     // would be a near-duplicate.
-    inline constexpr std::array<std::wstring_view, 19> SupportedExtensions =
+    inline constexpr std::array<std::wstring_view, 35> SupportedExtensions =
     {
         L".jpg", L".jpeg", L".jfif", L".png", L".bmp", L".tif", L".tiff", L".jxr", L".wdp",
         L".webp", L".avif", L".heic", L".heif",
-        L".mp3", L".wav", L".flac", L".m4a", L".aac", L".wma"
+        L".cr2", L".cr3", L".crw", L".nef", L".nrw", L".arw", L".srf", L".sr2", L".dng",
+        L".orf", L".raf", L".rw2", L".pef", L".srw",
+        L".mp3", L".wav", L".flac", L".m4a", L".aac", L".wma", L".ogg", L".opus"
     };
 
     inline bool EqualsCaseInsensitive(std::wstring_view a, std::wstring_view b)

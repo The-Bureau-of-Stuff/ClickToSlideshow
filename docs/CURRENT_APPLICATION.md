@@ -7,7 +7,8 @@ and project JSON), M5 (PPTX writer), M6 (shell extension), and M7 (MSIX packagin
 built — see `docs/clickto-slideshow-spec.md` and `docs/clickto-slideshow-decisions.md` for the
 full design. M5 is built and **confirmed against real PowerPoint** (2026-09-03) — see Known
 Issues for two real bugs that verification caught (neither would have been caught by
-`OpenXmlValidator` or the round-trip test alone) and one remaining minor gap. M6 is built and
+`OpenXmlValidator` or the round-trip test alone); its audio and transition-duration gaps were
+fixed 2026-09-19 (see the M5 entry). M6 is built and
 **verified end-to-end** (2026-09-04) via direct COM instantiation of the registered
 `IExplorerCommand` (`GetTitle`, `GetState`, `Invoke`), confirming the real launch pipeline
 through to the app loading the file. M7 is built and **verified via a real MSIX deploy**
@@ -38,6 +39,15 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
 - `src/ClickToSlideshow.Core/Imaging/SlideImageInspector.cs` — lightweight header-only
   inspection and thumbnail extraction for the grid (embedded-thumbnail-first, falling back to a
   scaled decode), ported from `Img2PDF.Core`'s `ImageInspector`.
+- `src/ClickToSlideshow.Core/Audio/OggAudioTranscoder.cs` — managed Ogg Vorbis/Opus decode to a
+  cached temp WAV (Windows has no decoder for them); `AudioTrack.PlayablePath` is what every
+  audio consumer opens, `SourcePath` is what gets saved.
+- `src/ClickToSlideshow.Core/Audio/SoundtrackRenderer.cs` — mixes all tracks into one show-length
+  MP3 for the PPTX writer, reusing the MP4 muxer's Loop/Trim/FitSlides sequencing;
+  `CompositionFileRenderer` is the shared render-and-check-failure step.
+- `RenderProgress` (Core) — phase-tagged progress (`Frames` then `Audio`, each 0-1) driving the
+  save bar's "Rendering slides… / Adding music…" label; the audio re-encode after the frame pass
+  is the long silent stretch it exists to cover.
 - `src/ClickToSlideshow.Core/Video/Mp4VideoRenderer.cs` — Win2D → `MediaStreamSource` →
   `MediaTranscoder`, the M0-proven pipeline promoted to production code.
 - `src/ClickToSlideshow.Core/Audio/MediaCompositionAudioMuxer.cs` — second-pass audio mux
@@ -195,11 +205,17 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     from the original `.mp3`/`.wav`/`.flac`-only tier — spec §4.4's claim that `.m4a`/`.aac`/`.wma`
     need a `MediaTranscoder` transcode-on-import pass before `MediaCompositionAudioMuxer` would
     accept them was verified false against real files; `BackgroundAudioTrack.CreateFromFileAsync`
-    already accepts all three directly via Media Foundation's in-box AAC/WMA decoders). `.ogg`/
-    `.opus` remain unsupported for a real reason: confirmed no in-box Vorbis/Opus decoder
-    (`BackgroundAudioTrack` fails outright, `MF_E_UNSUPPORTED_BYTESTREAM_TYPE`) — those still need
-    the runtime codec-availability probe §4.4 describes (same pattern as WebP/AVIF/HEIF images),
-    not yet built for audio.
+    already accepts all three directly via Media Foundation's in-box AAC/WMA decoders).
+    **`.ogg`/`.opus` are supported (2026-09-19)** but do need a decode: Media Foundation has no
+    Ogg/Vorbis/Opus decoder (`BackgroundAudioTrack` and `MediaTranscoder` both fail, even with
+    Microsoft's Web Media Extensions installed, so a free Store extension is not an option here).
+    `OggAudioTranscoder` decodes them in managed code (NVorbis for Vorbis, Concentus.OggFile for
+    Opus — both small, pure C#, MIT/BSD-3, credited in the About box) to a cached temp WAV, and
+    `AudioTrack.PlayablePath` points every consumer at it while `SourcePath` (what projects and
+    PPTX metadata store) stays the user's file. Verified end to end: a 440 Hz Vorbis and a 550 Hz
+    Opus tone each rendered through the CLI into an MP4 came out at the right pitch and length,
+    and a PPTX built from the .ogg embeds a 440 Hz soundtrack. An undecodable Ogg file is skipped
+    and reported rather than failing the load. Not tested through the WinUI picker itself.
   - **Real bug found and fixed while verifying the above (2026-09-19):** `AudioPeakExtractor`'s
     waveform generation was silently broken for *every* compressed source format, `.mp3` included
     — not a new-format gap at all. `MediaEncodingProfile.CreateWav(AudioEncodingQuality.Auto)`
@@ -211,12 +227,19 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     logged failure reason. Fixed by using a fixed `AudioEncodingQuality.High` and checking
     `CanTranscode` first. Confirmed via the real running app's own log (zero warnings) and a
     screenshot showing real peak data, not the flat placeholder, for all six formats.
-  - Also out of scope for this pass, for the same reason RAW is excluded from
-    `MainViewModel.SupportedImageExtensions` (§5's thumbnail-concurrency policy is per-format,
-    not yet built): RAW image extensions. HEIC/HEIF/WEBP/AVIF *are* included in the supported
-    list — their codec-missing path is exercised by the ported `CodecFixLinks`/
-    `DescribeLoadError` machinery, so pre-filtering them would have made that machinery dead
-    code rather than actually covering the case spec §4.4 describes.
+  - **Camera RAW is supported (2026-09-19)** via Microsoft's free "Raw Image Extension" (no
+    bundled decoder). Spec §5's prediction that RAW would break the thumbnail budget did not hold:
+    against real Canon CR2, Nikon NEF and Sony ARW samples the embedded preview loads in 16-41 ms
+    and a full 24 MP decode takes 0.4-1.0 s, so RAW shares the JPEG concurrency limit. Extensions
+    live in `RawImageExtensions` (and `SupportedExtensions.h`); a missing extension takes the same
+    per-tile "install this from the Store" path as HEIC (`CodecFixLinks`, `RawCodecMissingMessage`).
+    Not tested: the extension-missing case itself (it is installed on the dev machine), or
+    manufacturers beyond those three. A 1 s decode also means slides shorter than ~1 s could hold
+    the previous frame in the player until the next one is ready.
+  - HEIC/HEIF/WEBP/AVIF *are* included in the supported list — their codec-missing path is
+    exercised by the ported `CodecFixLinks`/`DescribeLoadError` machinery, so pre-filtering them
+    would have made that machinery dead code rather than actually covering the case spec §4.4
+    describes.
   - **Interactive behaviour was not click-tested.** Verification confirmed static load/render
     results (screenshots after launch) for the items listed above. Drag-reorder, the
     rotate/remove/undo buttons, the sort menu, options-expander writes (`NumberBox`/`ComboBox`/
@@ -306,20 +329,26 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     (checked via PowerPoint's own Selection Pane); Slide Show mode starts and advances through
     all three slides with no crash or error dialog — confirming the `<p:timing>` tree, the
     trickiest piece of OOXML in this milestone, doesn't break playback.
-  - **Remaining known gap**: the transition *effect duration* (`p14:dur`, meant to carry
-    `project.TransitionMs`) reads back as PowerPoint's own default (0.50s) rather than the
-    configured value, confirmed by inspecting the Transitions ribbon's Duration field on a
-    deck built with `TransitionMs = 800`. The GUID used
-    (`{EAA6730D-0743-4B7B-BFB1-B6FBFC0E5A2C}`) was recalled from memory, not verified against
-    current Office documentation, and is the leading suspect — this Office 365 build may expect
-    a different/newer extension for its 0.01s-precision duration control. Low severity (slide
-    timing and transition type are unaffected; only the transition's own animation length is
-    off) — flagged rather than guessed at further.
-  - **User-confirmed scope cuts, not silent gaps:**
-    - Only the *first* audio track is embedded, played once across the whole show — unlike the
-      MP4 exporter's multi-track Loop/Trim/FitSlides sequencing. A project with more than one
-      audio track silently drops all but the first on PPTX export (nothing in the UI warns
-      about this yet).
+  - **Transition effect duration fixed (2026-09-19).** It read back as PowerPoint's default 0.50s
+    because the writer put a made-up `<p14:dur>` element in `<p:extLst>`; the real form
+    (MS-PPTX 2.3.2.3) is a `p14:dur` *attribute* on `<p:transition>` inside `mc:AlternateContent`
+    with a plain fallback. Confirmed through PowerPoint's object model: 800ms configured reads
+    back 0.8s (Fade only — Push directions were not separately re-read). Slide 1's entry fade
+    still uses PowerPoint's default duration.
+  - **Audio: previously one track, embedded as-is, and never actually played (fixed
+    2026-09-19).** The writer embedded only the first track's original bytes (labelling anything
+    other than mp3/wav `audio/flac`), and — found while fixing that — PowerPoint read *none* of the
+    audio settings: reading the deck back through its object model gave empty `PlayOnEntry`/
+    `StopAfterSlides` and a media length of 0. The hand-built timing tree opened without complaint,
+    which is why the 2026-09-03 check ("plays through with no error") missed it. Now: every track is
+    mixed (same Loop/Trim/FitSlides sequencing as the MP4) into one show-length MP3 by
+    `SoundtrackRenderer` and embedded as `audio/mpeg`, so playback never depends on the recipient
+    having a decoder for the original format; the shape, both relationships (`audio` link plus
+    `p14:media` embed) and timing tree are copied from a file PowerPoint itself saved with
+    "play across slides, start automatically, hide during show". Read back through PowerPoint's
+    object model the deck now reports media length = show length, `PlayOnEntry` on,
+    `StopAfterSlides` 999. The user listened to a deck and the audio played.
+  - **Still a scope cut:**
     - No PPTX equivalent for the spec's "fade-out at the end" (only "fade-in at the start" via
       slide 1's own transition) — there's no slide after the last one to carry a transition into.
   - Formats PowerPoint's native image part doesn't support (heic/webp/avif — all accepted
@@ -340,6 +369,17 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     Explorer would use — `CoCreateInstance` → the three `IExplorerCommand` methods — without
     depending on Explorer's own context-menu UI, which turned out to be a much less reliable
     verification surface (see below).
+  - **Folder selections (2026-09-19):** `GetState` originally showed the entry for *any* folder
+    without looking inside (to stay fast), so a folder with no photos or music offered a menu item
+    that silently did nothing — contradicting spec §4.1 ("a folder directly containing one").
+    It now looks at up to 100 entries, stopping at the first supported file (non-recursive, like
+    `Invoke`); a folder with no match in that window is still shown (fails open — never hides a
+    folder that might have something usable). Verified against the built DLL directly (loaded via
+    `LoadLibrary` + `DllGetClassObject`, which needs no registration and so works even though
+    `CoCreateInstance` doesn't for the packaged CLSID): empty folder, folder of only unsupported
+    files and a folder holding only a subfolder are hidden; folders with photos, audio, RAW or 300
+    files are shown; 50 unsupported files plus one photo is found; 150 unsupported files with no
+    photo is shown by design. Explorer's own rendering of this was not observed by me.
   - **Abandoned as a verification method: driving Explorer's actual right-click menu via UI
     Automation/simulated mouse input.** After registering the extension per-user (HKCU,
     `regsvr32`) and restarting `explorer.exe` (required — Explorer caches its verb list at
@@ -393,17 +433,10 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     branch was exactly the thing M6 flagged as unverified). Closed gracefully
     (`CloseMainWindow`, not a force-kill — see the `dont-force-kill-winappsdk-processes`
     memory) and unregistered afterward with no residue.
-  - **Not verified: Explorer's own live context menu actually showing "Create slideshow"
-    once package-registered.** An attempt to check this via a real right-click (using UI
-    Automation to get the file list-item's actual on-screen bounds, not a blind pixel guess —
-    the earlier M6 lesson) was blocked by the coding environment's own auto-mode safety
-    classifier as live-desktop input simulation, and that block was not worked around. The
-    manifest's `windows.fileExplorerContextMenus` extension is Microsoft's documented mechanism
-    for exactly this (main-menu placement, unlike the HKCU classic-verb registration M6 used,
-    which spec §4.1 expects to surface only under "Show more options"), and the package is
-    confirmed correctly registered with that extension declared — but the actual rendered
-    Explorer menu was not independently seen. Left open rather than assumed either way; would
-    need either explicit user approval for simulated input, or the user checking by hand.
+  - **Explorer's main-menu entry confirmed by the user (2026-09-19)** on the signed packaged
+    install: "Create slideshow" appears where the manifest's `windows.fileExplorerContextMenus`
+    extension puts it. (Earlier passes could not verify this — an attempt to drive Explorer's
+    right-click menu with simulated input was blocked and, rightly, not worked around.)
   - **Not done, deliberately: generating the real self-signed dev cert** (`New-SelfSignedCertificate`,
     then import into `LocalMachine\TrustedPeople`). The loose-registration trick above verifies a
     packaged deploy works without one, and generating a cert plus writing to the machine's

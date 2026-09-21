@@ -4,6 +4,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using ClickToSlideshow.App.Diagnostics;
 using ClickToSlideshow.App.State;
 using ClickToSlideshow.App.ViewModels;
+using ClickToSlideshow.Core;
 using ClickToSlideshow.Core.Imaging;
 using ClickToSlideshow.Core.Model;
 using Microsoft.UI.Input;
@@ -215,10 +216,10 @@ public sealed partial class MainWindow : Window
 
         _isSaving = true;
         SaveProgressPanel.Visibility = Visibility.Visible;
-        SaveProgressBar.Value = 0;
+        ShowSaveProgress(new RenderProgress(RenderPhase.Frames, 0));
 
         _saveCts = new CancellationTokenSource();
-        var progress = new Progress<double>(fraction => DispatcherQueue.TryEnqueue(() => SaveProgressBar.Value = fraction * 100));
+        var progress = new Progress<RenderProgress>(report => DispatcherQueue.TryEnqueue(() => ShowSaveProgress(report)));
 
         try
         {
@@ -244,6 +245,14 @@ public sealed partial class MainWindow : Window
             _saveCts = null;
             _isSaving = false;
         }
+    }
+
+    private void ShowSaveProgress(RenderProgress report)
+    {
+        int percent = (int)Math.Round(report.Fraction * 100);
+        string formatKey = report.Phase == RenderPhase.Audio ? "SaveProgressAudioFormat" : "SaveProgressFramesFormat";
+        SaveProgressFill.Width = SaveProgressTrack.Width * Math.Clamp(report.Fraction, 0, 1);
+        SaveProgressText.Text = string.Format(ResourceLoader.GetString(formatKey), percent);
     }
 
     private async void SavePptx_Click(object sender, RoutedEventArgs e)

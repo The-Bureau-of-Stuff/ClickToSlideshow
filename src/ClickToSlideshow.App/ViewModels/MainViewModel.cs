@@ -21,25 +21,27 @@ namespace ClickToSlideshow.App.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
-    // §4.4's in-box + free-Store-codec-pack + HEIF tiers. RAW is deliberately excluded — it needs
-    // its own thumbnail-concurrency policy (§5: "RAW is the exception that will break the
-    // thumbnail budget"), a real behavioural difference, not just an extension-list entry, so it's
-    // deferred rather than half-supported. .gif is deliberately excluded per spec §4.4 (silently
-    // taking frame 0 is worse than not offering it). HEIC/WEBP/AVIF are included even though their
-    // codecs may not be installed — DescribeLoadError below turns that into an actionable per-tile
-    // message rather than a load failure, so there's no reason to pre-filter based on what happens
-    // to be installed on the current machine.
+    // §4.4's in-box + free-Store-codec-pack + HEIF tiers, plus camera RAW. Spec §5 predicted RAW
+    // would break the thumbnail budget for lack of a usable embedded thumbnail; measured against
+    // Canon/Nikon/Sony files, the embedded preview loads in ~15-40 ms, so it shares the JPEG
+    // concurrency limit. .gif is deliberately excluded per spec §4.4 (silently
+    // taking frame 0 is worse than not offering it). HEIC/WEBP/AVIF/RAW are included even though
+    // their codecs may not be installed — DescribeLoadError below turns that into an actionable
+    // per-tile message rather than a load failure, so there's no reason to pre-filter based on
+    // what happens to be installed on the current machine.
     internal static readonly string[] SupportedImageExtensions =
-        [".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".tif", ".tiff", ".jxr", ".wdp", ".webp", ".avif", ".heic", ".heif"];
+        [".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".tif", ".tiff", ".jxr", ".wdp", ".webp", ".avif", ".heic", ".heif",
+            .. RawImageExtensions.All];
 
     // §4.4 lists .m4a/.aac/.wma as needing a MediaTranscoder transcode-on-import pass before
     // BackgroundAudioTrack (the muxer's API) would accept them — verified against real files that
     // this isn't true: BackgroundAudioTrack.CreateFromFileAsync already accepts all three directly
-    // via Media Foundation's in-box AAC/WMA decoders, no pre-transcode needed. .ogg/.opus are still
-    // excluded — confirmed by BackgroundAudioTrack failing outright (MF_E_UNSUPPORTED_BYTESTREAM_TYPE)
-    // that there's no in-box Vorbis/Opus decoder; those need the runtime codec-availability probe
-    // §4.4 also describes (same pattern as WebP/AVIF/HEIF images), not yet built for audio.
-    internal static readonly string[] SupportedAudioExtensions = [".mp3", ".wav", ".flac", ".m4a", ".aac", ".wma"];
+    // via Media Foundation's in-box AAC/WMA decoders, no pre-transcode needed. .ogg/.opus genuinely
+    // need it: no Media Foundation decoder exists for them (BackgroundAudioTrack fails with
+    // MF_E_UNSUPPORTED_BYTESTREAM_TYPE, even with Microsoft's Web Media Extensions installed), so
+    // OggAudioTranscoder decodes them in managed code and AudioTrack.PlayablePath points at the result.
+    internal static readonly string[] SupportedAudioExtensions =
+        [".mp3", ".wav", ".flac", ".m4a", ".aac", ".wma", ".ogg", ".opus"];
 
     private const int MaxConcurrentThumbnailLoads = 4;
 
@@ -242,7 +244,7 @@ public partial class MainViewModel : ObservableObject
     // (spec §4.2), not the values scaled for the current audio track.
     internal SlideshowProject CreateSaveSnapshot() => SlideshowRenderer.Clone(_project);
 
-    internal Task RenderVideoAsync(string outputPath, IProgress<double>? progress, CancellationToken cancellationToken) =>
+    internal Task RenderVideoAsync(string outputPath, IProgress<RenderProgress>? progress, CancellationToken cancellationToken) =>
         SlideshowRenderer.RenderAsync(CreatePlaybackSnapshot(), outputPath, progress: progress, cancellationToken: cancellationToken);
 
     internal void SaveProjectJson(string outputPath) => SlideshowProjectFile.Save(CreateSaveSnapshot(), outputPath);
@@ -281,19 +283,33 @@ public partial class MainViewModel : ObservableObject
 
             List<AudioTrack> foundAudioTracks = [];
             List<string> missingAudioNames = [];
+            List<string> undecodableAudioNames = [];
             foreach (AudioTrack track in loaded.AudioTracks)
             {
-                if (File.Exists(track.SourcePath))
-                {
-                    foundAudioTracks.Add(track);
-                }
-                else
+                if (!File.Exists(track.SourcePath))
                 {
                     missingAudioNames.Add(Path.GetFileName(track.SourcePath));
+                    continue;
+                }
+
+                try
+                {
+                    foundAudioTracks.Add(new AudioTrack
+                    {
+                        SourcePath = track.SourcePath,
+                        DurationMs = track.DurationMs,
+                        PlayablePath = await OggAudioTranscoder.GetPlayablePathAsync(track.SourcePath),
+                    });
+                }
+                catch (Exception ex) when (OggAudioTranscoder.IsOggFamily(track.SourcePath))
+                {
+                    AppLog.LogWarning("LoadProjectAsync", $"{track.SourcePath}: {ex}");
+                    undecodableAudioNames.Add(Path.GetFileName(track.SourcePath));
                 }
             }
 
             SetSkippedFiles(missingAudioNames, "MissingAudioTracksFormat");
+            ReportUndecodableAudio(undecodableAudioNames);
 
             _suppressCollectionTracking = true;
             Slides.Clear();
@@ -370,11 +386,19 @@ public partial class MainViewModel : ObservableObject
 
     private void SetSkippedFiles(IReadOnlyList<string> skippedNames, string formatResourceKey = "SkippedFilesFormat")
     {
-        HasSkippedFiles = skippedNames.Count > 0;
-        SkippedFilesMessage = HasSkippedFiles
+        ShowSkippedFilesMessage(skippedNames.Count > 0
             ? string.Format(
                 ResourceLoader.GetString(formatResourceKey), skippedNames.Count, string.Join(", ", skippedNames))
-            : null;
+            : null);
+    }
+
+    // Cycled through false so the InfoBar reopens after the user has closed it: its IsOpen binding
+    // is one-way, so re-asserting an already-true HasSkippedFiles would raise no change.
+    private void ShowSkippedFilesMessage(string? message)
+    {
+        HasSkippedFiles = false;
+        SkippedFilesMessage = message;
+        HasSkippedFiles = message is not null;
     }
 
     private async Task LoadSlidesAsync(IEnumerable<string> paths)
@@ -394,9 +418,9 @@ public partial class MainViewModel : ObservableObject
                 Slides.Add(new SlideItem(slide));
             }
 
-            foreach (string path in audioPaths)
+            foreach (AudioTrack track in await BuildAudioTracksAsync(audioPaths))
             {
-                AudioTracks.Add(CreateAudioTrackItem(await BuildAudioTrackAsync(path)));
+                AudioTracks.Add(CreateAudioTrackItem(track));
             }
             _suppressCollectionTracking = false;
             RenumberSlides();
@@ -426,9 +450,54 @@ public partial class MainViewModel : ObservableObject
 
     private static async Task<AudioTrack> BuildAudioTrackAsync(string path)
     {
-        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        // Duration comes from the playable file: for .ogg/.opus Windows can't read the original.
+        string playablePath = await OggAudioTranscoder.GetPlayablePathAsync(path);
+        StorageFile file = await StorageFile.GetFileFromPathAsync(playablePath);
         var musicProperties = await file.Properties.GetMusicPropertiesAsync();
-        return new AudioTrack { SourcePath = path, DurationMs = (int)musicProperties.Duration.TotalMilliseconds };
+        return new AudioTrack
+        {
+            SourcePath = path,
+            PlayablePath = playablePath,
+            DurationMs = (int)musicProperties.Duration.TotalMilliseconds,
+        };
+    }
+
+    // An undecodable Ogg/Opus file is skipped and reported rather than failing the whole batch
+    // (or, from the picker's async-void handler, the app). Only Ogg-family files can fail here for
+    // that reason; any other failure still propagates as before.
+    private async Task<List<AudioTrack>> BuildAudioTracksAsync(IEnumerable<string> paths)
+    {
+        List<AudioTrack> built = [];
+        List<string> undecodableNames = [];
+        foreach (string path in paths)
+        {
+            try
+            {
+                built.Add(await BuildAudioTrackAsync(path));
+            }
+            catch (Exception ex) when (OggAudioTranscoder.IsOggFamily(path))
+            {
+                AppLog.LogWarning("BuildAudioTracksAsync", $"{path}: {ex}");
+                undecodableNames.Add(Path.GetFileName(path));
+            }
+        }
+
+        ReportUndecodableAudio(undecodableNames);
+        return built;
+    }
+
+    // Shown in the skipped-files banner alongside the other "we left these out" messages, appended
+    // when the shell extension or a missing-source check already put something there.
+    private void ReportUndecodableAudio(IReadOnlyList<string> names)
+    {
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        string message = string.Format(
+            ResourceLoader.GetString("UndecodableAudioFormat"), names.Count, string.Join(", ", names));
+        ShowSkippedFilesMessage(HasSkippedFiles ? $"{SkippedFilesMessage}\n{message}" : message);
     }
 
     // Single choke point for constructing an AudioTrackItem so every call site gets its waveform
@@ -450,7 +519,7 @@ public partial class MainViewModel : ObservableObject
         float[] peaks;
         try
         {
-            peaks = await AudioPeakExtractor.ExtractPeaksAsync(item.SourcePath, AudioTrackItem.PeakBucketCount);
+            peaks = await AudioPeakExtractor.ExtractPeaksAsync(item.PlayablePath, AudioTrackItem.PeakBucketCount);
         }
         catch (Exception ex)
         {
@@ -679,10 +748,10 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        List<AudioTrackItem> added = [];
-        foreach (string path in supported)
+        List<AudioTrackItem> added = [.. (await BuildAudioTracksAsync(supported)).Select(CreateAudioTrackItem)];
+        if (added.Count == 0)
         {
-            added.Add(CreateAudioTrackItem(await BuildAudioTrackAsync(path)));
+            return;
         }
 
         _suppressCollectionTracking = true;
@@ -751,7 +820,7 @@ public partial class MainViewModel : ObservableObject
         StopPreview();
 
         _previewPlayer ??= CreatePreviewPlayer();
-        _previewPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(new Uri(item.SourcePath));
+        _previewPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(new Uri(item.PlayablePath));
         _previewPlayer.Play();
 
         _previewingTrack = item;

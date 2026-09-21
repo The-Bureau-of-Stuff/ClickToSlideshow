@@ -26,7 +26,7 @@ public partial class AudioTrackItem : ObservableObject
 
     public AudioTrack Track { get; }
 
-    public string SourcePath => Track.SourcePath;
+    public string PlayablePath => Track.PlayablePath;
 
     public string FileName { get; }
 
