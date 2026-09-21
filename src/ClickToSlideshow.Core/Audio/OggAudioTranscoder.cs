@@ -18,7 +18,7 @@ public static class OggAudioTranscoder
     private const int OpusSampleRate = 48000;
     private const int OpusChannels = 2;
 
-    private static readonly string CacheDirectory = Path.Combine(Path.GetTempPath(), "ClickToSlideshow", "audio");
+    private static readonly string CacheDirectory = Path.Combine(AppTempFolder.Root, "audio");
 
     public static bool IsOggFamily(string path) =>
         Path.GetExtension(path).Equals(".ogg", StringComparison.OrdinalIgnoreCase) ||
@@ -39,7 +39,8 @@ public static class OggAudioTranscoder
         string wavPath = CachePathFor(sourcePath);
         if (File.Exists(wavPath))
         {
-            // Refreshed so PruneStaleCache doesn't delete a decode that's still being used.
+            // Refreshed so PruneStaleCache doesn't delete a decode that's still being used. A
+            // reader holding the file open doesn't block this (tested), so it needs no guard.
             File.SetLastWriteTimeUtc(wavPath, DateTime.UtcNow);
             return wavPath;
         }
@@ -48,15 +49,17 @@ public static class OggAudioTranscoder
         return wavPath;
     }
 
-    public static void PruneStaleCache(TimeSpan maxAge)
+    // directory is only for tests; the app always prunes its own cache folder.
+    public static void PruneStaleCache(TimeSpan maxAge, string? directory = null)
     {
-        if (!Directory.Exists(CacheDirectory))
+        directory ??= CacheDirectory;
+        if (!Directory.Exists(directory))
         {
             return;
         }
 
         DateTime cutoff = DateTime.UtcNow - maxAge;
-        foreach (string file in Directory.EnumerateFiles(CacheDirectory))
+        foreach (string file in Directory.EnumerateFiles(directory))
         {
             try
             {
@@ -65,7 +68,7 @@ public static class OggAudioTranscoder
                     File.Delete(file);
                 }
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // In use by a running instance — leave it for the next launch.
             }
@@ -78,8 +81,9 @@ public static class OggAudioTranscoder
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(wavPath))!);
 
         // Written beside the destination and renamed once complete: a cancelled or crashed decode
-        // must never leave a truncated WAV that the cache would then serve as finished.
-        string partialPath = wavPath + ".partial";
+        // must never leave a truncated WAV that the cache would then serve as finished. Uniquely
+        // named because two app instances can decode the same file at once.
+        string partialPath = $"{wavPath}.{Guid.NewGuid():N}.partial";
         try
         {
             using (FileStream output = File.Create(partialPath))
@@ -97,7 +101,15 @@ public static class OggAudioTranscoder
                 WriteWavHeader(output, sampleRate, channels, dataBytes);
             }
 
-            File.Move(partialPath, wavPath, overwrite: true);
+            try
+            {
+                File.Move(partialPath, wavPath, overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && File.Exists(wavPath))
+            {
+                // Another instance finished the same decode first and has it open (Windows reports
+                // replacing an open file as access denied); theirs is as good.
+            }
         }
         finally
         {

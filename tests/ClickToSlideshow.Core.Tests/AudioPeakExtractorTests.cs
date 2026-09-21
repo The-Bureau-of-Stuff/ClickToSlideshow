@@ -15,7 +15,7 @@ public class AudioPeakExtractorTests
             samples[i] = short.MaxValue;
         }
 
-        byte[] wav = BuildMonoPcmWav(samples, sampleRate);
+        byte[] wav = TestWav.BuildMonoPcm(samples, sampleRate);
 
         float[] peaks = AudioPeakExtractor.ComputePeaksFromWav(wav, bucketCount: 10);
 
@@ -32,35 +32,6 @@ public class AudioPeakExtractorTests
         float[] peaks = AudioPeakExtractor.ComputePeaksFromWav(wav, bucketCount: 4);
 
         Assert.Equal(new float[4], peaks);
-    }
-
-    private static byte[] BuildMonoPcmWav(short[] samples, int sampleRate)
-    {
-        using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream);
-
-        int dataSize = samples.Length * 2;
-        writer.Write(Encoding.ASCII.GetBytes("RIFF"));
-        writer.Write(36 + dataSize);
-        writer.Write(Encoding.ASCII.GetBytes("WAVE"));
-
-        writer.Write(Encoding.ASCII.GetBytes("fmt "));
-        writer.Write(16);
-        writer.Write((short)1); // PCM
-        writer.Write((short)1); // mono
-        writer.Write(sampleRate);
-        writer.Write(sampleRate * 2); // byte rate
-        writer.Write((short)2); // block align
-        writer.Write((short)16); // bits per sample
-
-        writer.Write(Encoding.ASCII.GetBytes("data"));
-        writer.Write(dataSize);
-        foreach (short sample in samples)
-        {
-            writer.Write(sample);
-        }
-
-        return stream.ToArray();
     }
 
     private static byte[] BuildWavWithBitsPerSample(short bitsPerSample)

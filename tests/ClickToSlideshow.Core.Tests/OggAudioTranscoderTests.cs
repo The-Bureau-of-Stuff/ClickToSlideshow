@@ -70,27 +70,104 @@ public class OggAudioTranscoderTests : IDisposable
     }
 
     [Fact]
-    public async Task EnsurePlayablePathAsync_OggFile_ReturnsDecodedWavAndReusesItOnSecondCall()
+    public async Task EnsurePlayablePathAsync_OggFile_ReturnsDecodedWav()
     {
-        string source = Path.Combine(_tempDirectory, "cached.ogg");
+        string source = Path.Combine(_tempDirectory, "decoded.ogg");
         File.Copy(Fixture("tone440.ogg"), source);
 
-        string first = await OggAudioTranscoder.EnsurePlayablePathAsync(source);
-        DateTime firstWrite = File.GetLastWriteTimeUtc(first);
-        await Task.Delay(50);
-        string second = await OggAudioTranscoder.EnsurePlayablePathAsync(source);
+        string wavPath = await OggAudioTranscoder.EnsurePlayablePathAsync(source);
 
         try
         {
+            Assert.EndsWith(".wav", wavPath);
+            Assert.InRange(ReadWav(wavPath).Seconds, 0.95, 1.1);
+        }
+        finally
+        {
+            File.Delete(wavPath);
+        }
+    }
+
+    [Fact]
+    public async Task EnsurePlayablePathAsync_SecondCall_ReusesTheCachedDecodeAndMarksItRecentlyUsed()
+    {
+        string source = Path.Combine(_tempDirectory, "reused.ogg");
+        File.Copy(Fixture("tone440.ogg"), source);
+        string first = await OggAudioTranscoder.EnsurePlayablePathAsync(source);
+
+        try
+        {
+            // Overwritten and aged so a re-decode (which would replace the marker) and a missing
+            // touch (which would leave the old timestamp) are each visible.
+            byte[] marker = "not a real wav"u8.ToArray();
+            File.WriteAllBytes(first, marker);
+            File.SetLastWriteTimeUtc(first, DateTime.UtcNow.AddDays(-30));
+
+            string second = await OggAudioTranscoder.EnsurePlayablePathAsync(source);
+
             Assert.Equal(first, second);
-            Assert.EndsWith(".wav", first);
-            Assert.InRange(ReadWav(first).Seconds, 0.95, 1.1);
-            // Touched on a hit (so pruning spares it) but not rewritten: length is unchanged.
-            Assert.True(File.GetLastWriteTimeUtc(second) >= firstWrite);
+            Assert.Equal(marker, File.ReadAllBytes(second));
+            Assert.True(File.GetLastWriteTimeUtc(second) > DateTime.UtcNow.AddMinutes(-5));
         }
         finally
         {
             File.Delete(first);
+        }
+    }
+
+    [Fact]
+    public void DecodeToWav_DestinationHeldOpenByAnotherInstance_KeepsTheirFileAndLeavesNoPartialBehind()
+    {
+        // Two instances decoding the same file: the loser can't replace a WAV the winner is
+        // already playing, and should accept theirs rather than fail.
+        string wavPath = Path.Combine(_tempDirectory, "raced.wav");
+        byte[] winnersFile = "winner"u8.ToArray();
+        File.WriteAllBytes(wavPath, winnersFile);
+        using var winner = new FileStream(wavPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        OggAudioTranscoder.DecodeToWav(Fixture("tone440.ogg"), wavPath);
+
+        Assert.Equal(winnersFile, File.ReadAllBytes(wavPath));
+        Assert.DoesNotContain(Directory.GetFiles(_tempDirectory), file => file.EndsWith(".partial"));
+    }
+
+    [Fact]
+    public void PruneStaleCache_DeletesFilesOlderThanTheLimitAndKeepsRecentOnes()
+    {
+        string cache = Path.Combine(_tempDirectory, "cache");
+        Directory.CreateDirectory(cache);
+        string oldFile = Path.Combine(cache, "old.wav");
+        string recentFile = Path.Combine(cache, "recent.wav");
+        File.WriteAllText(oldFile, "x");
+        File.WriteAllText(recentFile, "x");
+        File.SetLastWriteTimeUtc(oldFile, DateTime.UtcNow.AddDays(-10));
+
+        OggAudioTranscoder.PruneStaleCache(TimeSpan.FromDays(7), cache);
+
+        Assert.False(File.Exists(oldFile));
+        Assert.True(File.Exists(recentFile));
+    }
+
+    [Fact]
+    public void PruneStaleCache_StaleFileThatCannotBeDeleted_IsLeftAloneWithoutThrowing()
+    {
+        // Read-only makes File.Delete throw UnauthorizedAccessException rather than IOException.
+        string cache = Path.Combine(_tempDirectory, "cache");
+        Directory.CreateDirectory(cache);
+        string stuckFile = Path.Combine(cache, "stuck.wav");
+        File.WriteAllText(stuckFile, "x");
+        File.SetLastWriteTimeUtc(stuckFile, DateTime.UtcNow.AddDays(-10));
+        File.SetAttributes(stuckFile, FileAttributes.ReadOnly);
+
+        try
+        {
+            OggAudioTranscoder.PruneStaleCache(TimeSpan.FromDays(7), cache);
+
+            Assert.True(File.Exists(stuckFile));
+        }
+        finally
+        {
+            File.SetAttributes(stuckFile, FileAttributes.Normal);
         }
     }
 

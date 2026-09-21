@@ -17,7 +17,7 @@ public static class AudioPeakExtractor
     public static async Task<float[]> ExtractPeaksAsync(
         string sourcePath, int bucketCount, CancellationToken cancellationToken = default)
     {
-        string tempWavPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.wav");
+        string tempWavPath = AppTempFolder.NewFilePath(".wav");
         try
         {
             StorageFile sourceFile = await StorageFile.GetFileFromPathAsync(sourcePath);

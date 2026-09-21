@@ -29,7 +29,7 @@ public static class SlideshowRenderer
                 return;
             }
 
-            string videoOnlyPath = Path.Combine(Path.GetTempPath(), "ClickToSlideshow", $"{Guid.NewGuid()}.mp4");
+            string videoOnlyPath = AppTempFolder.NewFilePath(".mp4");
             try
             {
                 await Mp4VideoRenderer.RenderVideoOnlyAsync(effective, videoOnlyPath, frameProgress, cancellationToken);

@@ -235,30 +235,7 @@ public class PptxSlideshowWriterTests : IDisposable
     {
         const int SampleRate = 44100;
         string path = Path.Combine(_tempDirectory, fileName);
-        int sampleCount = SampleRate * seconds;
-
-        using var stream = new MemoryStream();
-        using (var writer = new BinaryWriter(stream, System.Text.Encoding.ASCII, leaveOpen: true))
-        {
-            writer.Write("RIFF"u8);
-            writer.Write(36 + sampleCount * 2);
-            writer.Write("WAVEfmt "u8);
-            writer.Write(16);
-            writer.Write((short)1);
-            writer.Write((short)1);
-            writer.Write(SampleRate);
-            writer.Write(SampleRate * 2);
-            writer.Write((short)2);
-            writer.Write((short)16);
-            writer.Write("data"u8);
-            writer.Write(sampleCount * 2);
-            for (int i = 0; i < sampleCount; i++)
-            {
-                writer.Write((short)(Math.Sin(2 * Math.PI * 440 * i / SampleRate) * 8000));
-            }
-        }
-
-        await File.WriteAllBytesAsync(path, stream.ToArray());
+        await File.WriteAllBytesAsync(path, TestWav.BuildMonoPcm(TestWav.Tone(440, SampleRate, seconds), SampleRate));
         return path;
     }
 }

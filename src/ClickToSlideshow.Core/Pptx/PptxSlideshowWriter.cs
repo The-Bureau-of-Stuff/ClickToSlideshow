@@ -424,7 +424,7 @@ public static class PptxSlideshowWriter
     private static async Task<MediaDataPart> CreateBackgroundAudioMediaPartAsync(
         PresentationDocument document, SlideshowProject project, CancellationToken cancellationToken)
     {
-        string soundtrackPath = Path.Combine(Path.GetTempPath(), "ClickToSlideshow", $"{Guid.NewGuid()}.mp3");
+        string soundtrackPath = AppTempFolder.NewFilePath(".mp3");
         try
         {
             await SoundtrackRenderer.RenderMp3Async(project, soundtrackPath, cancellationToken);
