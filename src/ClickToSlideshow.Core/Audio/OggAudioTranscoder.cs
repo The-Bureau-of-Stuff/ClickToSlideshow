@@ -29,7 +29,7 @@ public static class OggAudioTranscoder
     /// every format Windows handles, otherwise a cached decoded WAV. The cache key covers the
     /// file's length and timestamp, so an edited file is re-decoded rather than served stale.
     /// </summary>
-    public static async Task<string> GetPlayablePathAsync(string sourcePath, CancellationToken cancellationToken = default)
+    public static async Task<string> EnsurePlayablePathAsync(string sourcePath, CancellationToken cancellationToken = default)
     {
         if (!IsOggFamily(sourcePath))
         {

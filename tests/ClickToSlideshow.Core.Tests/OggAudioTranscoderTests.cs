@@ -62,23 +62,23 @@ public class OggAudioTranscoderTests : IDisposable
     }
 
     [Fact]
-    public async Task GetPlayablePathAsync_NonOggFile_ReturnsTheSourceUntouched()
+    public async Task EnsurePlayablePathAsync_NonOggFile_ReturnsTheSourceUntouched()
     {
         string mp3Path = Path.Combine(_tempDirectory, "song.mp3");
 
-        Assert.Equal(mp3Path, await OggAudioTranscoder.GetPlayablePathAsync(mp3Path));
+        Assert.Equal(mp3Path, await OggAudioTranscoder.EnsurePlayablePathAsync(mp3Path));
     }
 
     [Fact]
-    public async Task GetPlayablePathAsync_OggFile_ReturnsDecodedWavAndReusesItOnSecondCall()
+    public async Task EnsurePlayablePathAsync_OggFile_ReturnsDecodedWavAndReusesItOnSecondCall()
     {
         string source = Path.Combine(_tempDirectory, "cached.ogg");
         File.Copy(Fixture("tone440.ogg"), source);
 
-        string first = await OggAudioTranscoder.GetPlayablePathAsync(source);
+        string first = await OggAudioTranscoder.EnsurePlayablePathAsync(source);
         DateTime firstWrite = File.GetLastWriteTimeUtc(first);
         await Task.Delay(50);
-        string second = await OggAudioTranscoder.GetPlayablePathAsync(source);
+        string second = await OggAudioTranscoder.EnsurePlayablePathAsync(source);
 
         try
         {

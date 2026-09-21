@@ -101,7 +101,7 @@ foreach (string path in imagePaths)
 var audioTracks = new List<AudioTrack>();
 if (audioPath is not null)
 {
-    string playablePath = await OggAudioTranscoder.GetPlayablePathAsync(audioPath);
+    string playablePath = await OggAudioTranscoder.EnsurePlayablePathAsync(audioPath);
     StorageFile audioFile = await StorageFile.GetFileFromPathAsync(playablePath);
     MusicProperties musicProperties = await audioFile.Properties.GetMusicPropertiesAsync();
     audioTracks.Add(new AudioTrack

@@ -298,7 +298,7 @@ public partial class MainViewModel : ObservableObject
                     {
                         SourcePath = track.SourcePath,
                         DurationMs = track.DurationMs,
-                        PlayablePath = await OggAudioTranscoder.GetPlayablePathAsync(track.SourcePath),
+                        PlayablePath = await OggAudioTranscoder.EnsurePlayablePathAsync(track.SourcePath),
                     });
                 }
                 catch (Exception ex) when (OggAudioTranscoder.IsOggFamily(track.SourcePath))
@@ -418,7 +418,7 @@ public partial class MainViewModel : ObservableObject
                 Slides.Add(new SlideItem(slide));
             }
 
-            foreach (AudioTrack track in await BuildAudioTracksAsync(audioPaths))
+            foreach (AudioTrack track in await BuildAudioTracksSkippingUndecodableAsync(audioPaths))
             {
                 AudioTracks.Add(CreateAudioTrackItem(track));
             }
@@ -451,7 +451,7 @@ public partial class MainViewModel : ObservableObject
     private static async Task<AudioTrack> BuildAudioTrackAsync(string path)
     {
         // Duration comes from the playable file: for .ogg/.opus Windows can't read the original.
-        string playablePath = await OggAudioTranscoder.GetPlayablePathAsync(path);
+        string playablePath = await OggAudioTranscoder.EnsurePlayablePathAsync(path);
         StorageFile file = await StorageFile.GetFileFromPathAsync(playablePath);
         var musicProperties = await file.Properties.GetMusicPropertiesAsync();
         return new AudioTrack
@@ -465,7 +465,7 @@ public partial class MainViewModel : ObservableObject
     // An undecodable Ogg/Opus file is skipped and reported rather than failing the whole batch
     // (or, from the picker's async-void handler, the app). Only Ogg-family files can fail here for
     // that reason; any other failure still propagates as before.
-    private async Task<List<AudioTrack>> BuildAudioTracksAsync(IEnumerable<string> paths)
+    private async Task<List<AudioTrack>> BuildAudioTracksSkippingUndecodableAsync(IEnumerable<string> paths)
     {
         List<AudioTrack> built = [];
         List<string> undecodableNames = [];
@@ -477,7 +477,7 @@ public partial class MainViewModel : ObservableObject
             }
             catch (Exception ex) when (OggAudioTranscoder.IsOggFamily(path))
             {
-                AppLog.LogWarning("BuildAudioTracksAsync", $"{path}: {ex}");
+                AppLog.LogWarning("BuildAudioTracksSkippingUndecodableAsync", $"{path}: {ex}");
                 undecodableNames.Add(Path.GetFileName(path));
             }
         }
@@ -748,7 +748,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        List<AudioTrackItem> added = [.. (await BuildAudioTracksAsync(supported)).Select(CreateAudioTrackItem)];
+        List<AudioTrackItem> added = [.. (await BuildAudioTracksSkippingUndecodableAsync(supported)).Select(CreateAudioTrackItem)];
         if (added.Count == 0)
         {
             return;

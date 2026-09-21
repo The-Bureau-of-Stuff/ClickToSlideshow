@@ -373,7 +373,7 @@ public static class PptxSlideshowWriter
         }
 
         transition.Append(effect);
-        return WithEffectDuration(transition, project.TransitionMs);
+        return WrapInDurationAlternateContent(transition, project.TransitionMs);
     }
 
     private const string PowerPoint2010Namespace = "http://schemas.microsoft.com/office/powerpoint/2010/main";
@@ -385,7 +385,7 @@ public static class PptxSlideshowWriter
     // it inside mc:AlternateContent with a plain fallback for older readers, and so do we. An
     // earlier version put a <p14:dur> element in a made-up <p:extLst> instead; PowerPoint ignored
     // it and showed its default 0.5s whatever was configured.
-    private static AlternateContent WithEffectDuration(P.Transition transition, int transitionMs)
+    private static AlternateContent WrapInDurationAlternateContent(P.Transition transition, int transitionMs)
     {
         var timed = (P.Transition)transition.CloneNode(deep: true);
         timed.SetAttribute(new OpenXmlAttribute("p14", "dur", PowerPoint2010Namespace, transitionMs.ToString()));
