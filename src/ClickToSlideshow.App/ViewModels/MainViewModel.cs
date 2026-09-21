@@ -801,33 +801,90 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
-    // Per-track preview (brief §3.4) — only one track plays at a time, and always restarts from
-    // the beginning rather than resuming, so toggling Play/Pause/Play on the same card behaves
-    // predictably. Starting the slideshow itself (MainWindow's PlayButton_Click) also calls
-    // StopPreview first — a track preview and the real Play button must never overlap.
+    // Per-track preview (brief §3.4) — only one track is loaded at a time. Play/Pause on the loaded
+    // track resumes from where it paused; StopPreview unloads it (another track starting, the
+    // track ending, removal), so that track's next Play starts from the beginning. Starting the
+    // slideshow itself (MainWindow's PlayButton_Click) also calls StopPreview first — a track
+    // preview and the real Play button must never overlap.
     private MediaPlayer? _previewPlayer;
     private AudioTrackItem? _previewingTrack;
+    private AudioTrackItem? _scrubbingTrack;
+    private TimeSpan _startOffsetOnOpen;
     private DispatcherQueueTimer? _previewProgressTimer;
 
     public void TogglePreview(AudioTrackItem item)
     {
-        if (_previewingTrack == item && item.IsPlaying)
+        if (_previewingTrack != item)
         {
-            StopPreview();
+            StartPreview(item, TimeSpan.Zero);
+        }
+        else if (item.IsPlaying)
+        {
+            _previewProgressTimer?.Stop();
+            _previewPlayer?.Pause();
+            item.IsPlaying = false;
+        }
+        else
+        {
+            _previewPlayer?.Play();
+            item.IsPlaying = true;
+            _previewProgressTimer?.Start();
+        }
+    }
+
+    // While the pointer is down on a card's waveform the indicator follows it but the audio doesn't
+    // move (seeking on every pointer-move stutters); SeekPreview applies the final position on release.
+    public void ScrubPreview(AudioTrackItem item, double fraction)
+    {
+        _scrubbingTrack = item;
+        item.HasPlaybackPosition = true;
+        item.PlaybackProgress = Math.Clamp(fraction, 0.0, 1.0);
+    }
+
+    // For a pointer that was cancelled or lost capture mid-scrub: puts the indicator back where
+    // the audio actually is (or hides it if this track isn't loaded).
+    public void CancelScrub(AudioTrackItem item)
+    {
+        if (_scrubbingTrack != item)
+        {
             return;
         }
 
-        StopPreview();
+        _scrubbingTrack = null;
+        if (_previewingTrack == item)
+        {
+            UpdatePreviewProgress();
+        }
+        else
+        {
+            item.HasPlaybackPosition = false;
+            item.PlaybackProgress = 0.0;
+        }
+    }
 
-        _previewPlayer ??= CreatePreviewPlayer();
-        _previewPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(new Uri(item.PlayablePath));
-        _previewPlayer.Play();
+    // Seeking a track that isn't loaded starts it playing from that point.
+    public void SeekPreview(AudioTrackItem item, double fraction)
+    {
+        if (item.DurationMs <= 0)
+        {
+            CancelScrub(item);
+            return;
+        }
 
-        _previewingTrack = item;
-        item.IsPlaying = true;
+        _scrubbingTrack = null;
+        fraction = Math.Clamp(fraction, 0.0, 1.0);
+        TimeSpan target = TimeSpan.FromMilliseconds(fraction * item.DurationMs);
+        if (_previewingTrack != item || _previewPlayer is null)
+        {
+            StartPreview(item, target);
+            return;
+        }
 
-        _previewProgressTimer ??= CreatePreviewProgressTimer();
-        _previewProgressTimer.Start();
+        // Also the offset OnPreviewOpened applies, so a seek made while the media is still
+        // opening isn't overwritten by the earlier start offset.
+        _startOffsetOnOpen = target;
+        _previewPlayer.PlaybackSession.Position = target;
+        item.PlaybackProgress = fraction;
     }
 
     public void StopPreview()
@@ -840,8 +897,30 @@ public partial class MainViewModel : ObservableObject
         _previewProgressTimer?.Stop();
         _previewPlayer?.Pause();
         _previewingTrack.IsPlaying = false;
+        _previewingTrack.HasPlaybackPosition = false;
         _previewingTrack.PlaybackProgress = 0.0;
         _previewingTrack = null;
+    }
+
+    private void StartPreview(AudioTrackItem item, TimeSpan startAt)
+    {
+        StopPreview();
+
+        _previewPlayer ??= CreatePreviewPlayer();
+
+        // Applied in OnPreviewOpened rather than here as a precaution — not verified whether a
+        // position set before the media opens would be kept.
+        _startOffsetOnOpen = startAt;
+        _previewPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(new Uri(item.PlayablePath));
+        _previewPlayer.Play();
+
+        _previewingTrack = item;
+        item.IsPlaying = true;
+        item.HasPlaybackPosition = true;
+        item.PlaybackProgress = item.DurationMs > 0 ? startAt.TotalMilliseconds / item.DurationMs : 0.0;
+
+        _previewProgressTimer ??= CreatePreviewProgressTimer();
+        _previewProgressTimer.Start();
     }
 
     // Called from MainWindow's Closed handler — MediaPlayer holds a native resource that outlives
@@ -856,6 +935,7 @@ public partial class MainViewModel : ObservableObject
         _previewProgressTimer?.Stop();
         _previewProgressTimer = null;
         _previewPlayer.MediaEnded -= OnPreviewEnded;
+        _previewPlayer.MediaOpened -= OnPreviewOpened;
         _previewPlayer.Dispose();
         _previewPlayer = null;
         _previewingTrack = null;
@@ -865,7 +945,18 @@ public partial class MainViewModel : ObservableObject
     {
         var player = new MediaPlayer();
         player.MediaEnded += OnPreviewEnded;
+        player.MediaOpened += OnPreviewOpened;
         return player;
+    }
+
+    private void OnPreviewOpened(MediaPlayer sender, object args)
+    {
+        TimeSpan startAt = _startOffsetOnOpen;
+        _startOffsetOnOpen = TimeSpan.Zero;
+        if (startAt > TimeSpan.Zero)
+        {
+            sender.PlaybackSession.Position = startAt;
+        }
     }
 
     // 30fps, matching PlayerWindow's own DispatcherTimer throttle (M3) — polling PlaybackSession.Position
@@ -881,7 +972,11 @@ public partial class MainViewModel : ObservableObject
 
     private void UpdatePreviewProgress()
     {
-        if (_previewPlayer is null || _previewingTrack is null || _previewingTrack.DurationMs <= 0)
+        // Position reads 0 until the media opens, which would yank an indicator that was just
+        // placed by a seek back to the start.
+        if (_previewPlayer is null || _previewingTrack is null || _previewingTrack.DurationMs <= 0 ||
+            _scrubbingTrack == _previewingTrack ||
+            _previewPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Opening)
         {
             return;
         }

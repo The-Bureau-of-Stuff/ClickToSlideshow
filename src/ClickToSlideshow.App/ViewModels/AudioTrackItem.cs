@@ -39,23 +39,29 @@ public partial class AudioTrackItem : ObservableObject
     [ObservableProperty]
     private int _trackNumber;
 
-    // Mirrors whether this track's MediaPlayer preview is currently running — MainViewModel is
-    // the only writer (see TogglePreview), same pattern as SlideItem.IsSelected.
+    // Mirrors whether this track's MediaPlayer preview is currently running (not paused) —
+    // MainViewModel is the only writer (see TogglePreview), same pattern as SlideItem.IsSelected.
     [ObservableProperty]
     private bool _isPlaying;
+
+    // True while the track is loaded in the preview player, playing or paused, or being scrubbed:
+    // the position indicator shows whenever there is a position to show.
+    [ObservableProperty]
+    private bool _hasPlaybackPosition;
 
     // 0..1 fraction through the preview, polled from MediaPlayer.PlaybackSession.Position by
     // MainViewModel's preview-progress timer — same reason PlayerWindow (M3) polls on a timer
     // rather than using PositionChanged: a smooth moving indicator needs a steady sample rate,
     // not whatever cadence the OS happens to raise position events at. Reset to 0 on stop, not
     // left wherever playback happened to end, so replaying always starts the indicator fresh.
+    // Also set directly while the user scrubs the waveform.
     [ObservableProperty]
     private double _playbackProgress;
 
-    // Fixed pixel width of the rendered waveform (PeakBucketCount bars at the XAML template's own
-    // Rectangle Width="2"/StackPanel Spacing="1" in MainWindow.xaml) — lets the position indicator
-    // compute its own offset from PlaybackProgress without measuring the live-rendered control.
-    // Keep in sync with the XAML values if either changes.
+    // Natural pixel width of the waveform (PeakBucketCount bars at the XAML template's own
+    // Rectangle Width="2"/StackPanel Spacing="1" in MainWindow.xaml) — the XAML lays the waveform
+    // and indicator out at this width inside a Viewbox that scales them to the card, so the
+    // indicator's offset is computed in this space. Keep in sync with the XAML values if either changes.
     private const double WaveformBarWidth = 2.0;
     private const double WaveformBarSpacing = 1.0;
     public const double WaveformWidth = (PeakBucketCount * WaveformBarWidth) + ((PeakBucketCount - 1) * WaveformBarSpacing);

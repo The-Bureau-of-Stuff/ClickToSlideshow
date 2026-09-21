@@ -778,6 +778,50 @@ public sealed partial class MainWindow : Window
     private void RuntimeBarTrack_SizeChanged(object sender, SizeChangedEventArgs e) =>
         ViewModel.SetAudioAvailableWidth(e.NewSize.Width);
 
+    private void WaveformSeekSurface_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var surface = (FrameworkElement)sender;
+        if (surface.Tag is AudioTrackItem item &&
+            e.GetCurrentPoint(surface).Properties.IsLeftButtonPressed &&
+            surface.CapturePointer(e.Pointer))
+        {
+            ViewModel.ScrubPreview(item, PointerFraction(surface, e));
+
+            // Keeps the list's drag-to-reorder from starting under a scrub.
+            e.Handled = true;
+        }
+    }
+
+    private void WaveformSeekSurface_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        var surface = (FrameworkElement)sender;
+        if (surface.Tag is AudioTrackItem item && surface.PointerCaptures is { Count: > 0 })
+        {
+            ViewModel.ScrubPreview(item, PointerFraction(surface, e));
+        }
+    }
+
+    private void WaveformSeekSurface_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        var surface = (FrameworkElement)sender;
+        if (surface.Tag is AudioTrackItem item && surface.PointerCaptures is { Count: > 0 })
+        {
+            ViewModel.SeekPreview(item, PointerFraction(surface, e));
+            surface.ReleasePointerCapture(e.Pointer);
+        }
+    }
+
+    private void WaveformSeekSurface_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).Tag is AudioTrackItem item)
+        {
+            ViewModel.CancelScrub(item);
+        }
+    }
+
+    private static double PointerFraction(FrameworkElement surface, PointerRoutedEventArgs e) =>
+        Math.Clamp(e.GetCurrentPoint(surface).Position.X / surface.ActualWidth, 0.0, 1.0);
+
     private void RemoveAudioTrackButton_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).Tag is AudioTrackItem item)

@@ -642,38 +642,58 @@
                                                     VerticalAlignment="Center"
                                                     TextTrimming="CharacterEllipsis"/>
 
-                                                <ItemsControl
+                                                <!-- The waveform and position indicator are laid out at their natural width
+                                                     (AudioTrackItem.WaveformWidth) inside a Viewbox that scales them to the
+                                                     column, so the whole track is always visible and the indicator reaches the
+                                                     right edge exactly when the track ends. No DownOnly: the seek surface below
+                                                     spans the whole column, so the waveform must too. -->
+                                                <Viewbox
                                                     Grid.Column="4"
-                                                    ItemsSource="{x:Bind WaveformBarHeights, Mode=OneWay}"
+                                                    Stretch="Fill"
+                                                    Height="28"
                                                     VerticalAlignment="Center">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <StackPanel Orientation="Horizontal" Spacing="1"/>
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="x:Double">
-                                                            <Rectangle
-                                                                Width="2" Height="{x:Bind}"
-                                                                RadiusX="1" RadiusY="1"
-                                                                Fill="{ThemeResource TextFillColorSecondaryBrush}"
-                                                                VerticalAlignment="Center"/>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
+                                                    <Grid Width="{x:Bind vm:AudioTrackItem.WaveformWidth}" Height="28">
+                                                        <ItemsControl
+                                                            ItemsSource="{x:Bind WaveformBarHeights, Mode=OneWay}"
+                                                            VerticalAlignment="Center">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <StackPanel Orientation="Horizontal" Spacing="1"/>
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="x:Double">
+                                                                    <Rectangle
+                                                                        Width="2" Height="{x:Bind}"
+                                                                        RadiusX="1" RadiusY="1"
+                                                                        Fill="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                        VerticalAlignment="Center"/>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
 
-                                                <!-- Position indicator (brief follow-up) — overlaid in the same cell as the
-                                                     waveform ItemsControl above, both left-aligned so their origins coincide.
-                                                     Margin comes from PlaybackProgress via a fixed waveform-width constant
-                                                     rather than measuring the live control (see AudioTrackItem.WaveformWidth). -->
+                                                        <Rectangle
+                                                            Width="2" Height="28"
+                                                            RadiusX="1" RadiusY="1"
+                                                            Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                                                            HorizontalAlignment="Left"
+                                                            Margin="{Binding PlaybackProgress, Converter={StaticResource PlaybackProgressToIndicatorMargin}}"
+                                                            Visibility="{Binding HasPlaybackPosition, Converter={StaticResource BoolToVisibility}}"/>
+                                                    </Grid>
+                                                </Viewbox>
+
+                                                <!-- Click/drag surface for seeking, spanning the same column as the waveform
+                                                     so pointer X / ActualWidth is the fraction the indicator draws. Taller
+                                                     than the bars to be easy to hit. -->
                                                 <Rectangle
                                                     Grid.Column="4"
-                                                    Width="2" Height="28"
-                                                    RadiusX="1" RadiusY="1"
-                                                    Fill="{ThemeResource AccentFillColorDefaultBrush}"
-                                                    HorizontalAlignment="Left"
-                                                    Margin="{Binding PlaybackProgress, Converter={StaticResource PlaybackProgressToIndicatorMargin}}"
-                                                    Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVisibility}}"/>
+                                                    Height="44"
+                                                    Fill="Transparent"
+                                                    Tag="{x:Bind}"
+                                                    PointerPressed="WaveformSeekSurface_PointerPressed"
+                                                    PointerMoved="WaveformSeekSurface_PointerMoved"
+                                                    PointerReleased="WaveformSeekSurface_PointerReleased"
+                                                    PointerCaptureLost="WaveformSeekSurface_PointerCaptureLost"/>
 
                                                 <TextBlock
                                                     Grid.Column="5"
