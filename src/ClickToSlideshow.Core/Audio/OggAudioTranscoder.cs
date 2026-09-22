@@ -98,7 +98,7 @@ public static class OggAudioTranscoder
                 }
 
                 output.Position = 0;
-                WriteWavHeader(output, sampleRate, channels, dataBytes);
+                WavPcm.WriteHeader(output, sampleRate, channels, dataBytes);
             }
 
             try
@@ -188,23 +188,6 @@ public static class OggAudioTranscoder
         }
 
         return (OpusSampleRate, OpusChannels, dataBytes);
-    }
-
-    private static void WriteWavHeader(Stream output, int sampleRate, int channels, long dataBytes)
-    {
-        using var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true);
-        writer.Write("RIFF"u8);
-        writer.Write((int)(36 + dataBytes));
-        writer.Write("WAVEfmt "u8);
-        writer.Write(16);
-        writer.Write((short)1);
-        writer.Write((short)channels);
-        writer.Write(sampleRate);
-        writer.Write(sampleRate * channels * 2);
-        writer.Write((short)(channels * 2));
-        writer.Write((short)16);
-        writer.Write("data"u8);
-        writer.Write((int)dataBytes);
     }
 
     private static string CachePathFor(string sourcePath)

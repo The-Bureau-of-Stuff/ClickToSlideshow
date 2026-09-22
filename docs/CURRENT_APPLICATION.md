@@ -43,16 +43,29 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   cached temp WAV (Windows has no decoder for them); `AudioTrack.PlayablePath` is what every
   audio consumer opens, `SourcePath` is what gets saved.
 - `src/ClickToSlideshow.Core/Audio/SoundtrackRenderer.cs` — mixes all tracks into one show-length
-  MP3 for the PPTX writer, reusing the MP4 muxer's Loop/Trim/FitSlides sequencing;
-  `CompositionFileRenderer` is the shared render-and-check-failure step.
+  MP3 for the PPTX writer via `FadedSoundtrackRenderer` (below), reusing the MP4 muxer's
+  Loop/Trim/FitSlides sequencing; `CompositionFileRenderer` is the shared render-and-check-failure
+  step.
 - `RenderProgress` (Core) — phase-tagged progress (`Frames` then `Audio`, each 0-1) driving the
   save bar's "Rendering slides… / Adding music…" label; the audio re-encode after the frame pass
   is the long silent stretch it exists to cover.
 - `src/ClickToSlideshow.Core/Video/Mp4VideoRenderer.cs` — Win2D → `MediaStreamSource` →
   `MediaTranscoder`, the M0-proven pipeline promoted to production code.
 - `src/ClickToSlideshow.Core/Audio/MediaCompositionAudioMuxer.cs` — second-pass audio mux
-  (Loop/Trim/FitSlides per spec §4.2); fade-out over the final 2s is not implemented yet
-  (M3's live player implements this fade itself, independently — see below).
+  (Loop/Trim/FitSlides per spec §4.2); attaches one already-faded soundtrack track produced by
+  `FadedSoundtrackRenderer` rather than fading itself (see that class's own doc comment for why: a
+  custom `IBasicAudioEffect` needs its own Windows Runtime Component project, whose activation
+  under this app's unpackaged dev-launch path was never confirmed, so the fade is instead a plain
+  gain ramp — `AudioFadeOut` — applied to raw PCM once sequencing has already happened).
+- `src/ClickToSlideshow.Core/Audio/FadedSoundtrackRenderer.cs` (2026-09-22) — sequences a
+  project's tracks to a plain PCM WAV (reusing `MediaCompositionAudioMuxer.AddBackgroundAudioAsync`
+  unchanged), then bakes spec §4.2's fade-out into that WAV directly via `AudioFadeOut.ApplyInPlace`
+  before either save path (MP4 mux, PPTX soundtrack) ever sees it — one implementation, both
+  formats. `AudioFadeOut` is a pure, unit-tested linear gain ramp over the final 2s, applied
+  unconditionally regardless of `AudioMatch` (mirrors `PlayerViewModel.UpdateFadeVolume`'s own
+  reasoning: ramping down samples that are already silence is inaudible, so no branching needed).
+  `WavPcm` is the shared RIFF/WAVE header reader+writer behind all three of this, `OggAudioTranscoder`
+  and `AudioPeakExtractor` — one implementation instead of three near-identical ones.
 - `src/ClickToSlideshow.Core/SlideshowRenderer.cs` — `EffectiveProject(project)`: always returns
   an independent clone (FitSlides-scaled if applicable), shared by the MP4 exporter and the
   player so both compute `AudioMatch` identically and neither can be corrupted by a still-open
@@ -189,9 +202,10 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
   tests never exercised this path (none decode a real file), matching the earlier semaphore-
   deadlock lesson: `dotnet test` passing is necessary but not sufficient for this pipeline —
   render real output and inspect it.
-- Not yet exercised even after the M1 pass: `MediaComposition`'s audio fade-out (explicitly
-  unimplemented, flagged in `MediaCompositionAudioMuxer.cs`'s own doc comment); a real
-  phone-camera photo with genuine (non-synthetic) EXIF data; multi-track audio playlists.
+- Not yet exercised even after the M1 pass: a real phone-camera photo with genuine
+  (non-synthetic) EXIF data; multi-track audio playlists. (The audio fade-out gap this bullet
+  used to flag is closed — see `FadedSoundtrackRenderer` above and the dated entry under M4/M5
+  below.)
 - **M2 (WinUI 3 editor shell) built and verified (2026-09-02).** Folder-path launch and
   `--list`/`--skipped` launch, thumbnail loading, the slide grid (numbering, duration badges,
   transition glyphs, drag-reorder), the audio strip, the runtime bar's proportional widths, the
@@ -344,6 +358,26 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     project you just loaded), never under-warn. Verified against the real running app via UI
     Automation: the dialog appears with the loaded slide still visible behind it, Cancel leaves
     the project untouched, and "Open anyway" proceeds to the real file picker.
+  - **Audio fade-out over the final 2s implemented for both MP4 and PPTX (2026-09-22)** — the
+    gap M1/M4's own doc comments had flagged and left unimplemented (a custom
+    `Windows.Media.Effects.IBasicAudioEffect` was rejected: it needs its own Windows Runtime
+    Component project, and confirming that class's activation would work under this app's
+    unpackaged dev-launch path, not just a packaged MSIX install, was real, unbounded risk).
+    Implemented instead as `FadedSoundtrackRenderer`: render the already-correct
+    Loop/Trim/FitSlides-sequenced tracks to a plain PCM WAV, apply `AudioFadeOut`'s linear gain
+    ramp directly to the raw samples, then hand that one already-faded WAV to the MP4 muxer or
+    the PPTX soundtrack encoder — no custom effect, no extra project, no packaging dependency.
+    Applied unconditionally regardless of `AudioMatch`, mirroring
+    `PlayerViewModel.UpdateFadeVolume`'s existing live-player reasoning: ramping down samples
+    that are already silence (Trim's shorter-than-show case) is inaudible, so no branching is
+    needed. Verified against real rendered output, not just `dotnet test`: a 3-slide/10s show
+    with a constant-amplitude 10s test tone, rendered through the real Cli and through
+    `PptxSlideshowWriter`, then measured with `AudioPeakExtractor` on the finished MP4 and on
+    the MP3 extracted from the finished PPTX — both show flat amplitude for the first 8s and a
+    clean linear decay to near-silence over the final 2s. `AudioFadeOut`'s own gain-ramp math is
+    additionally unit-tested with exact expected values. `WavPcm` (new) is a shared RIFF/WAVE
+    header reader+writer factored out of what were previously three separate near-identical
+    implementations (`OggAudioTranscoder`, `AudioPeakExtractor`, and this).
 - **M5 (PPTX writer) built and confirmed in real PowerPoint (2026-09-03).** `OpenXmlValidator`
   and a round-trip test were necessary but nowhere near sufficient — the M1/M3 lesson ("dotnet
   test passing is not sufficient for this pipeline") held here too. Two real bugs were caught

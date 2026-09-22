@@ -9,17 +9,18 @@ namespace ClickToSlideshow.Core.Audio;
 /// <summary>
 /// Second pass of the two-pass pipeline (decisions.md Decision 4): muxes <see cref="AudioTrack"/>s
 /// onto an already-rendered video-only MP4 via <see cref="MediaComposition"/>, used only as a
-/// muxer here — never as the frame source (spec §4.5). Tracks are placed sequentially via each
-/// <see cref="BackgroundAudioTrack.Delay"/> — <see cref="MediaComposition.BackgroundAudioTracks"/>
-/// does not auto-concatenate them, confirmed by reading the real member list (no InsertionTimeSpan
-/// or auto-sequencing exists on the type; <c>Delay</c> is the only positioning property it has).
+/// muxer here — never as the frame source (spec §4.5). <see cref="AddBackgroundAudioAsync"/>
+/// places tracks sequentially via each <see cref="BackgroundAudioTrack.Delay"/> —
+/// <see cref="MediaComposition.BackgroundAudioTracks"/> does not auto-concatenate them, confirmed
+/// by reading the real member list (no InsertionTimeSpan or auto-sequencing exists on the type;
+/// <c>Delay</c> is the only positioning property it has).
 ///
-/// <b>Not implemented at M1:</b> the spec's "fade out over the final 2s" (§4.2, both Loop cases
-/// and Trim's longer-than-show case). <see cref="BackgroundAudioTrack"/> has no fade property —
-/// achieving it needs a custom <c>Windows.Media.Effects.IBasicAudioEffect</c> applying a gain
-/// ramp, which is real scope beyond M1's render-pipeline goal. Tracks currently hard-cut at the
-/// runtime boundary. Flagging rather than guessing at an effect implementation I could not
-/// verify compiles or sounds right.
+/// The spec's "fade out over the final 2s" (§4.2) isn't done here: <see cref="MuxAsync"/> hands
+/// the built (video-only) composition straight to
+/// <see cref="FadedSoundtrackRenderer.RenderWithFadedAudioAsync"/>, which sequences the tracks via
+/// this class's own <see cref="AddBackgroundAudioAsync"/>, bakes the fade into that sequenced
+/// audio's raw PCM, attaches the result, and renders — so this class only ever supplies the
+/// sequencing step, never the fade or the final render.
 /// </summary>
 public sealed class MediaCompositionAudioMuxer : IAudioMuxer
 {
@@ -41,11 +42,10 @@ public sealed class MediaCompositionAudioMuxer : IAudioMuxer
         var composition = new MediaComposition();
         composition.Clips.Add(videoClip);
 
-        await AddBackgroundAudioAsync(composition, project, cancellationToken);
-
         MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(ResolutionQuality.Resolve(project.Resolution));
 
-        await CompositionFileRenderer.RenderAsync(composition, outputPath, profile, progress, cancellationToken);
+        await FadedSoundtrackRenderer.RenderWithFadedAudioAsync(
+            project, composition, outputPath, profile, progress, cancellationToken);
     }
 
     /// <summary>

@@ -1,4 +1,3 @@
-using System.Text;
 using Windows.Media.MediaProperties;
 using Windows.Media.Transcoding;
 using Windows.Storage;
@@ -58,7 +57,7 @@ public static class AudioPeakExtractor
     {
         var peaks = new float[bucketCount];
 
-        (int dataOffset, int dataLength, short channels, short bitsPerSample) = ParseWavHeader(wavBytes);
+        (int dataOffset, int dataLength, short channels, short bitsPerSample, _) = WavPcm.ParseHeader(wavBytes);
         if (dataOffset < 0 || bitsPerSample != 16 || channels < 1)
         {
             // Never fail a save over a waveform that's decoration (brief §3.3) — flat placeholder.
@@ -96,36 +95,5 @@ public static class AudioPeakExtractor
         }
 
         return peaks;
-    }
-
-    private static (int DataOffset, int DataLength, short Channels, short BitsPerSample) ParseWavHeader(byte[] wavBytes)
-    {
-        int pos = 12; // past "RIFF" + size (4) + "WAVE"
-        short channels = 0;
-        short bitsPerSample = 0;
-        int dataOffset = -1;
-        int dataLength = 0;
-
-        while (pos + 8 <= wavBytes.Length)
-        {
-            string chunkId = Encoding.ASCII.GetString(wavBytes, pos, 4);
-            int chunkSize = BitConverter.ToInt32(wavBytes, pos + 4);
-            int chunkDataStart = pos + 8;
-
-            if (chunkId == "fmt ")
-            {
-                channels = BitConverter.ToInt16(wavBytes, chunkDataStart + 2);
-                bitsPerSample = BitConverter.ToInt16(wavBytes, chunkDataStart + 14);
-            }
-            else if (chunkId == "data")
-            {
-                dataOffset = chunkDataStart;
-                dataLength = chunkSize;
-            }
-
-            pos = chunkDataStart + chunkSize + (chunkSize % 2); // chunks are word-aligned
-        }
-
-        return (dataOffset, dataLength, channels, bitsPerSample);
     }
 }

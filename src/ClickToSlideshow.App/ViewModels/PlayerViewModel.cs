@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ClickToSlideshow.App.Diagnostics;
+using ClickToSlideshow.Core.Audio;
 using ClickToSlideshow.Core.Imaging;
 using ClickToSlideshow.Core.Model;
 using ClickToSlideshow.Core.Playback;
@@ -24,8 +25,6 @@ namespace ClickToSlideshow.App.ViewModels;
 /// </summary>
 public sealed partial class PlayerViewModel : ObservableObject
 {
-    private static readonly TimeSpan FadeOutDuration = TimeSpan.FromSeconds(2);
-
     private readonly SlideshowProject _project;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly Dictionary<int, Task<CanvasBitmap>> _bitmapTasks = new();
@@ -212,6 +211,8 @@ public sealed partial class PlayerViewModel : ObservableObject
     // track has already gone silent on its own (Trim's shorter-than-show case), and correctly
     // covers every case the spec §4.2 table calls for a fade — Loop (always) and Trim/FitSlides'
     // longer-than-show cases, where the track would otherwise hard-cut at the runtime boundary.
+    // Shares AudioFadeOut.Duration with the MP4/PPTX save paths' own fade-out (AudioFadeOut,
+    // FadedSoundtrackRenderer) so live playback and a saved export always fade at the same rate.
     private void UpdateFadeVolume(TimeSpan t)
     {
         if (_audioPlayer is null)
@@ -220,8 +221,8 @@ public sealed partial class PlayerViewModel : ObservableObject
         }
 
         TimeSpan remaining = _project.Runtime - t;
-        _audioPlayer.Volume = remaining < FadeOutDuration
-            ? Math.Clamp(remaining.TotalSeconds / FadeOutDuration.TotalSeconds, 0, 1)
+        _audioPlayer.Volume = remaining < AudioFadeOut.Duration
+            ? Math.Clamp(remaining.TotalSeconds / AudioFadeOut.Duration.TotalSeconds, 0, 1)
             : 1.0;
     }
 
