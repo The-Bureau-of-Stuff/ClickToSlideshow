@@ -306,8 +306,7 @@
                                 SelectionMode="Extended"
                                 IsItemClickEnabled="False"
                                 Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
-                                SelectionChanged="SlidesGridView_SelectionChanged"
-                                KeyDown="SlidesGridView_KeyDown">
+                                SelectionChanged="SlidesGridView_SelectionChanged">
                 <GridView.Resources>
                     <!-- GridViewItem's default template paints PointerOver/Pressed/Selected chrome
                          above the item's own content, washing out the always-visible corner

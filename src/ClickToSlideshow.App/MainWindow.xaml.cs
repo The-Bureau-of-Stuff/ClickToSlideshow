@@ -66,6 +66,16 @@ public sealed partial class MainWindow : Window
     private MainViewModel InitializeCommon()
     {
         InitializeComponent();
+
+        // GridView's own default keyboard handling claims every arrow key (with or without Ctrl)
+        // for its built-in cell-to-cell focus navigation and marks the event Handled before a
+        // plain XAML KeyDown="..." bubble handler ever sees it — confirmed via UI Automation that
+        // this silently killed both Ctrl+Left/Right (MoveSelected) and Left/Right-to-step while
+        // the preview overlay is open; only non-arrow shortcuts (R, Delete, Ctrl+Z, Ctrl+A) were
+        // ever actually reachable. handledEventsToo:true makes SlidesGridView_KeyDown run
+        // regardless, alongside (not instead of) GridView's own navigation.
+        SlidesGridView.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(SlidesGridView_KeyDown), true);
+
         Title = ResourceLoader.GetString("WindowTitle");
         AppDescriptionRun.Text = ResourceLoader.GetString("AppDescriptionText");
         var viewModel = new MainViewModel(DispatcherQueue);

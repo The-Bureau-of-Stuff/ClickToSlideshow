@@ -240,11 +240,47 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     exercised by the ported `CodecFixLinks`/`DescribeLoadError` machinery, so pre-filtering them
     would have made that machinery dead code rather than actually covering the case spec §4.4
     describes.
-  - **Interactive behaviour was not click-tested.** Verification confirmed static load/render
-    results (screenshots after launch) for the items listed above. Drag-reorder, the
-    rotate/remove/undo buttons, the sort menu, options-expander writes (`NumberBox`/`ComboBox`/
-    `ColorPicker`), keyboard shortcuts, and the preview overlay were code-reviewed against the
-    proven `Img2PDF.App` pattern but not exercised by hand.
+  - **Interactive behaviour click-tested end to end (2026-09-22), via UI Automation against the
+    real running app** (`SelectionItemPattern`/`RangeValuePattern`/`ExpandCollapsePattern`
+    queried directly rather than trusting screenshots alone, after a pixel misread during this
+    same pass falsely suggested a selection bug that a property query then ruled out). Confirmed
+    working: the rotate/remove/undo tile buttons and their undo-stack integration; the sort
+    menu's all four orderings plus renumbering; every options-expander control (`DefaultSlideMs`/
+    `TransitionMs` `NumberBox`es via `RangeValuePattern`, the four `ComboBox`es, the ten
+    background-colour swatches, and the custom-colour `ColorPicker` ring, all recalculating the
+    runtime total correctly); keyboard `R` (rotate), `Delete` (remove), `Ctrl+Z` (undo), and
+    `Ctrl+A` (select all); and the preview overlay's open/close (double-click, the preview
+    button, the close button, click-outside, Escape).
+  - **Two real, previously-invisible bugs found and fixed this pass:** `Ctrl+Left`/`Right`
+    (`MoveSelected`, spec's keyboard slide-reorder) and `Left`/`Right`-to-step while the preview
+    overlay is open (`StepPreviewAsync`) were both dead code. `SlidesGridView`'s own built-in
+    keyboard handling claims every arrow key — Ctrl or not — for its standard
+    ListViewBase/GridView "move focus without changing selection" accessibility convention, and
+    marks the event `Handled` before a plain XAML `KeyDown="..."` bubble handler ever runs;
+    `SlidesGridView_KeyDown`'s cases for those keys were simply never reached. Confirmed via
+    `AutomationElement.FocusedElement`: focus visibly advanced to the next tile while selection
+    and the preview index stayed put. Only non-arrow shortcuts (`R`, `Delete`, `Ctrl+Z`, `Ctrl+A`)
+    were ever actually reachable. Fixed in `MainWindow.xaml.cs` by registering the same handler
+    via `SlidesGridView.AddHandler(UIElement.KeyDownEvent, ..., handledEventsToo: true)` instead
+    of the XAML attribute, so it now runs regardless of GridView's own default handling; re-ran
+    both scenarios afterward and confirmed the reorder and the preview step now actually happen.
+  - **Drag-reorder itself (mouse) is confirmed working by hand (user, 2026-09-22)**, though this
+    pass's own UI Automation couldn't drive it: neither `mouse_event` nor `SendInput`-based
+    synthetic drags (with an initial jiggle to cross the drag-start threshold) triggered
+    `GridView`'s `DragItemsStarting`/reorder — no drag visual ever appeared, and the
+    `GridViewItem` exposes no UIA `DragPattern` to drive directly. That's a tooling limitation,
+    not a real gap: WinUI3's DirectManipulation-driven drag gesture recognizer is a known hard
+    case for synthetic input in this environment (same class of issue as the already-documented
+    Explorer context-menu automation limitation, M6 above), and a real mouse exercises it fine.
+    The underlying mechanism — `OnSlidesCollectionChanged` treating a
+    `NotifyCollectionChangedAction.Move` from the bound `ObservableCollection` as one undo step
+    and renumbering — is the same `Slides.Move` + undo + renumber path the keyboard-reorder fix
+    above exercised directly.
+  - **Minor, unfixed nuance noticed while verifying the keyboard-reorder fix:** after
+    `Ctrl+Left`/`Right` moves the selected tile, its selection highlight clears rather than
+    following the tile to its new slot (keyboard focus moves there instead, per GridView's own
+    convention). Cosmetic only — the reorder, renumbering, and undo are all correct — and left
+    alone rather than folded into the keyboard-routing fix above.
 - **M3 (fullscreen playback) built and verified (2026-09-02).** Unlike M2, this one *was*
   interactively exercised — launch, fullscreen, real frame rendering with correct `FitMode`
   letterboxing, wall-clock slide progression, Space (play/pause, including the chrome
