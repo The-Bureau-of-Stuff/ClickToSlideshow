@@ -181,6 +181,15 @@ public sealed partial class MainWindow : Window
 
     private async void OpenButton_Click(object sender, RoutedEventArgs e)
     {
+        if (ViewModel.Slides.Count > 0 || ViewModel.AudioTracks.Count > 0)
+        {
+            DiscardChangesDialog.XamlRoot = RootGrid.XamlRoot;
+            if (await DiscardChangesDialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+        }
+
         var picker = new FileOpenPicker
         {
             ViewMode = PickerViewMode.List,

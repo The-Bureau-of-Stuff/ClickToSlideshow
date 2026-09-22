@@ -298,9 +298,16 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     output path is never left behind, and (on an uncancelled run) `IProgress<double>` reports 421
     monotonically increasing values ending at 1.0 for that same show. The Cancel *button's*
     on-screen click was code-reviewed (`_saveCts?.Cancel()`) but not independently exercised.
-  - **No unsaved-changes warning on Open** — clicking Open while the editor has unsaved edits
-    replaces the project outright, undo stack included. Confirmed with the user's plan approval
-    as an accepted gap, not silently cut; flagged again here since it's easy to trip over.
+  - **Unsaved-changes warning on Open, added 2026-09-22.** `OpenButton_Click` now confirms
+    (`DiscardChangesDialog`, a plain ContentDialog) before loading another project whenever the
+    grid or audio strip already holds anything. Deliberately gated on "is there something to
+    lose", not precise dirty-tracking against the undo stack — a per-slide duration edit
+    (`MainWindow.xaml.cs`'s `NumberBox` handler) writes straight to `Slide.DurationMs` without
+    ever pushing an undo entry, so tracking dirty state off the undo stack would have missed it
+    and silently under-warned. The coarser check can only ever over-warn (e.g. reopening the same
+    project you just loaded), never under-warn. Verified against the real running app via UI
+    Automation: the dialog appears with the loaded slide still visible behind it, Cancel leaves
+    the project untouched, and "Open anyway" proceeds to the real file picker.
 - **M5 (PPTX writer) built and confirmed in real PowerPoint (2026-09-03).** `OpenXmlValidator`
   and a round-trip test were necessary but nowhere near sufficient — the M1/M3 lesson ("dotnet
   test passing is not sufficient for this pipeline") held here too. Two real bugs were caught

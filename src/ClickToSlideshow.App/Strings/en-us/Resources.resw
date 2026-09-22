@@ -157,6 +157,12 @@
   <data name="AboutDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
   <data name="AppDescriptionText" xml:space="preserve"><value>Turn a folder of photos into a slideshow from File Explorer.</value></data>
 
+  <!-- Discard-changes confirmation (Open replaces the current project) -->
+  <data name="DiscardChangesDialog.Title" xml:space="preserve"><value>Discard current slideshow?</value></data>
+  <data name="DiscardChangesDialog.Content" xml:space="preserve"><value>Opening another project replaces the slides and audio you have now. This can't be undone.</value></data>
+  <data name="DiscardChangesDialog.PrimaryButtonText" xml:space="preserve"><value>Open anyway</value></data>
+  <data name="DiscardChangesDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+
   <!-- About dialog — diagnostics section -->
   <data name="DiagnosticsHeading" xml:space="preserve"><value>Diagnostics</value></data>
   <data name="CopyDiagnosticInfoButton.Content" xml:space="preserve"><value>Copy diagnostic info</value></data>

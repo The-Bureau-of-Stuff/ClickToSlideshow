@@ -259,7 +259,9 @@ public partial class MainViewModel : ObservableObject
 
     // Replaces the current project outright (Slides/AudioTracks cleared first) — unlike
     // LoadSlidesAsync, which only ever runs against a fresh, empty VM, Open can be clicked with a
-    // project already loaded. No unsaved-changes prompt: flagged as a known gap, not silently cut.
+    // project already loaded. MainWindow.OpenButton_Click confirms with the user first whenever
+    // there's an existing slide or audio track to lose; this method itself still has no
+    // unsaved-changes awareness, so anything that calls it directly bypasses that guard.
     // Accepts both project-JSON and PPTX (round-trip via its embedded custom XML part, spec §4.8) —
     // dispatched by extension since both reconstruct the same SlideshowProject shape.
     internal async Task LoadProjectAsync(string projectPath)
