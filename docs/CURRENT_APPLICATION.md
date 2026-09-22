@@ -444,12 +444,16 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     install: "Create slideshow" appears where the manifest's `windows.fileExplorerContextMenus`
     extension puts it. (Earlier passes could not verify this — an attempt to drive Explorer's
     right-click menu with simulated input was blocked and, rightly, not worked around.)
-  - **Not done, deliberately: generating the real self-signed dev cert** (`New-SelfSignedCertificate`,
-    then import into `LocalMachine\TrustedPeople`). The loose-registration trick above verifies a
-    packaged deploy works without one, and generating a cert plus writing to the machine's
-    trust store is a system-wide change beyond this pass's scope — left for whenever real
-    signed-install testing or submission prep is needed, following the same process
-    `Img2PDF`'s own CLAUDE.md documents.
+  - **Real self-signed dev cert generated and trusted machine-wide (2026-09-04),** at the
+    user's explicit request — this is what the "signed packaged install" above is running on.
+    `New-SelfSignedCertificate` with `-Subject` matching `Package.appxmanifest`'s `Publisher`
+    exactly, exported to `src/ClickToSlideshow.Package/ClickToSlideshow.Package_TemporaryKey.pfx`
+    (gitignored, per-machine, empty password). `CurrentUser\TrustedPeople` alone was not enough
+    for a genuinely signed `Add-AppxPackage` install (`0x800B0109`, "root certificate must be
+    trusted") — the cert also had to go into `LocalMachine\TrustedPeople`, which needs
+    elevation. Re-testing after a rebuild just needs a fresh `.msix` build and re-running
+    `Add-AppxPackage`; regenerating the cert is only needed if the manifest's `Publisher`
+    changes.
   - **`Identity Name`/`Publisher` in `Package.appxmanifest` are placeholders**, not a real
     Partner Center reservation — see the Key Files entry above. Must be replaced (and the dev
     cert regenerated to match) before any real submission; `docs/store/clickto-slideshow-listing.md`
