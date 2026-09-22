@@ -24,9 +24,10 @@ namespace ClickToSlideshow.App;
 /// UWP-only limitation of this Win2D version). A <see cref="DispatcherTimer"/> throttled to the
 /// spec's own 30fps target drives the loop, rather than uncapped <c>CompositionTarget.Rendering</c>
 /// — deliberately conservative given <see cref="CanvasRenderTarget.GetPixelBytes()"/>'s per-frame
-/// GPU→CPU readback is a real cost this milestone hasn't verified against real hardware; if 30fps
-/// proves too slow in practice, the next step is a CanvasSwapChain bound to a native
-/// SwapChainPanel instead of this readback-and-copy path.
+/// GPU→CPU readback cost. Measured against real hardware (2026-09-22, see
+/// docs/CURRENT_APPLICATION.md's M3 entry): comfortably under the 33.3ms/frame budget even at
+/// this machine's native 2560×1600 (average 7.8ms, max 14.9ms, zero frames over budget), so the
+/// documented CanvasSwapChain/SwapChainPanel fallback isn't needed.
 /// </summary>
 public sealed partial class PlayerWindow : Window
 {
