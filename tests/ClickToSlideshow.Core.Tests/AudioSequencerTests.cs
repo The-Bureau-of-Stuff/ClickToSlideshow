@@ -3,6 +3,12 @@ using ClickToSlideshow.Core.Playback;
 
 namespace ClickToSlideshow.Core.Tests;
 
+// Covers the pure Loop/Trim/FitSlides sequencing logic only. PlayerViewModel's own consumption
+// of it — SeekAudioTo's same-track/cross-track/silence branches, the OnAudioOpened deferred-seek
+// handshake, and Volume's multiplication against the end-of-show fade — all require a live
+// MediaPlayer, a WinRT COM activation that throws in this unbootstrapped xunit host (the same
+// constraint ClickToSlideshow.App.Tests.AudioPreviewScrubTests documents for MainViewModel's own
+// preview player) and so are checked by hand instead.
 public class AudioSequencerTests
 {
     [Fact]

@@ -32,18 +32,26 @@ public sealed partial class PlayerViewModel : ObservableObject
     private readonly MediaPlayer? _audioPlayer;
     private int _currentAudioTrackIndex;
 
-    // Set just before swapping _audioPlayer.Source for a seek that lands on a different track,
-    // applied in OnAudioOpened once that source is actually ready — same reason MainViewModel's
+    // Set just before a seek whose PlaybackSession.Position write isn't guaranteed to stick —
+    // either _audioPlayer.Source was just swapped to a different track, or the player's current
+    // Source (including the one set in the constructor) has never fired MediaOpened at all yet —
+    // applied in OnAudioOpened once that source is actually ready. Same reason MainViewModel's
     // audio-preview scrubbing (StartPreview/OnPreviewOpened) defers a post-swap seek this way:
     // not verified whether a position set before the media finishes opening is kept.
     private TimeSpan _pendingAudioSeek;
+
+    // False until the current _audioPlayer.Source has fired MediaOpened at least once — a
+    // PlaybackSession.Position write before that isn't reliably kept, per _pendingAudioSeek's own
+    // comment, and that risk is live not just right after a Source swap but also in the narrow
+    // window between construction (which sets an initial Source) and its first MediaOpened.
+    private bool _audioSourceReady;
 
     // A manually seekable, pausable stopwatch: _basePosition holds all accumulated time up to
     // the last play/pause/seek transition, _playStopwatch only measures time since the most
     // recent resume. This is the single source of truth for "now" (spec §4.7's "wall clock") —
     // see CurrentPosition. Deliberately not driven off MediaPlayer.PlaybackSession.Position: audio
-    // must track the frame clock, not the reverse, and NextSlide/PreviousSlide only need to move
-    // this clock, not reseek audio (see the Known gaps note on those methods).
+    // must track the frame clock, not the reverse — SeekAudioTo reseeks _audioPlayer to match
+    // this clock, never the other way around.
     private readonly Stopwatch _playStopwatch = new();
     private TimeSpan _basePosition = TimeSpan.Zero;
     private bool _endedFired;
@@ -138,12 +146,19 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (located.Value.TrackIndex != _currentAudioTrackIndex)
         {
             _currentAudioTrackIndex = located.Value.TrackIndex;
+            _audioSourceReady = false;
             _pendingAudioSeek = located.Value.Offset;
             _audioPlayer.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[_currentAudioTrackIndex].PlayablePath));
         }
-        else
+        else if (_audioSourceReady)
         {
             _audioPlayer.PlaybackSession.Position = located.Value.Offset;
+        }
+        else
+        {
+            // Same track, but its Source has never fired MediaOpened yet (only reachable right
+            // after construction) — a direct Position write here isn't reliably kept either.
+            _pendingAudioSeek = located.Value.Offset;
         }
 
         if (IsPlaying)
@@ -156,11 +171,13 @@ public sealed partial class PlayerViewModel : ObservableObject
         }
     }
 
-    // Mirrors MainViewModel.OnPreviewOpened: a position set on _audioPlayer before its new Source
-    // finishes opening isn't reliably kept, so a cross-track seek stashes the offset here and
-    // applies it once MediaOpened actually fires.
+    // Mirrors MainViewModel.OnPreviewOpened: a position set on _audioPlayer before its Source
+    // finishes opening isn't reliably kept, so a seek that can't be sure the source is ready
+    // (a cross-track swap, or one that lands before the very first MediaOpened) stashes the
+    // offset here and applies it once MediaOpened actually fires.
     private void OnAudioOpened(MediaPlayer sender, object args)
     {
+        _audioSourceReady = true;
         if (_pendingAudioSeek > TimeSpan.Zero)
         {
             sender.PlaybackSession.Position = _pendingAudioSeek;
