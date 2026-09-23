@@ -151,6 +151,7 @@
   <data name="PlayerPlayPauseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Play or pause</value></data>
   <data name="PlayerNextButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Next slide</value></data>
   <data name="PlayerNextButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Next slide</value></data>
+  <data name="PlayerVolumeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Volume</value></data>
 
   <!-- About dialog -->
   <data name="AboutDialog.Title" xml:space="preserve"><value>About ClickTo: Slideshow</value></data>

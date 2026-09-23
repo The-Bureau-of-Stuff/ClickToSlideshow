@@ -30,4 +30,53 @@ public static class AudioSequencer
 
         return audioMatch == AudioMatch.Loop ? 0 : null;
     }
+
+    public readonly record struct AudioPosition(int TrackIndex, TimeSpan Offset);
+
+    /// <summary>
+    /// Which track (and offset into it) should be sounding at <paramref name="elapsed"/> — the
+    /// same Loop/Trim/FitSlides concatenation <see cref="Advance"/> walks one MediaEnded event at
+    /// a time, but resolved directly for an arbitrary point, so a seek (PlayerViewModel's
+    /// ←/→ skip) can jump the audio there in one step instead of replaying every track boundary
+    /// in between. Returns <see langword="null"/> for silence: no tracks, or (Trim/FitSlides only)
+    /// past the end of the concatenated tracks.
+    /// </summary>
+    public static AudioPosition? Locate(AudioMatch audioMatch, IReadOnlyList<TimeSpan> trackDurations, TimeSpan elapsed)
+    {
+        TimeSpan total = TimeSpan.Zero;
+        foreach (TimeSpan duration in trackDurations)
+        {
+            total += duration;
+        }
+
+        if (total <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        // Loop wraps indefinitely; Trim/FitSlides never repeat, so a position past the last
+        // track's end means the audio has already finished for good.
+        TimeSpan position = audioMatch == AudioMatch.Loop
+            ? TimeSpan.FromTicks(((elapsed.Ticks % total.Ticks) + total.Ticks) % total.Ticks)
+            : elapsed;
+
+        if (position >= total)
+        {
+            return null;
+        }
+
+        TimeSpan cumulative = TimeSpan.Zero;
+        for (int i = 0; i < trackDurations.Count; i++)
+        {
+            TimeSpan next = cumulative + trackDurations[i];
+            if (position < next)
+            {
+                return new AudioPosition(i, position - cumulative);
+            }
+
+            cumulative = next;
+        }
+
+        return null; // Unreachable: position < total was already checked above.
+    }
 }

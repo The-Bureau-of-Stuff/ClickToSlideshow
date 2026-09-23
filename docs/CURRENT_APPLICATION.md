@@ -133,7 +133,10 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   `MediaPlayer.PlaybackSession.Position`, since audio must track the frame clock per spec §4.7,
   not the reverse), the non-blocking decode-ahead bitmap cache (mirrors
   `Mp4VideoRenderer`'s current-and-next-only rule), and the `MediaPlayer`/`AudioSequencer`
-  wiring for multi-track Loop/Trim playback plus the live fade-out.
+  wiring for multi-track Loop/Trim playback plus the live fade-out. ←/→ skip reseeks the audio to
+  the equivalent point via `AudioSequencer.Locate` (2026-09-23), not just the video clock. A
+  user-set `Volume` (bound from the player's own volume slider) multiplies against the same
+  fade-out factor rather than fighting it.
 - `src/ClickToSlideshow.App/PlayerWindow.xaml(.cs)` (M3) — the fullscreen player window.
   **Not** built on Win2D's own `CanvasAnimatedControl`/`CanvasControl` XAML controls — confirmed
   by trying, not assumed, that `Microsoft.Graphics.Canvas.UI.Xaml` types are unusable in this

@@ -32,6 +32,12 @@ public sealed partial class PlayerViewModel : ObservableObject
     private readonly MediaPlayer? _audioPlayer;
     private int _currentAudioTrackIndex;
 
+    // Set just before swapping _audioPlayer.Source for a seek that lands on a different track,
+    // applied in OnAudioOpened once that source is actually ready — same reason MainViewModel's
+    // audio-preview scrubbing (StartPreview/OnPreviewOpened) defers a post-swap seek this way:
+    // not verified whether a position set before the media finishes opening is kept.
+    private TimeSpan _pendingAudioSeek;
+
     // A manually seekable, pausable stopwatch: _basePosition holds all accumulated time up to
     // the last play/pause/seek transition, _playStopwatch only measures time since the most
     // recent resume. This is the single source of truth for "now" (spec §4.7's "wall clock") —
@@ -51,6 +57,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         {
             _audioPlayer = new MediaPlayer();
             _audioPlayer.MediaEnded += OnAudioTrackEnded;
+            _audioPlayer.MediaOpened += OnAudioOpened;
             _audioPlayer.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[0].PlayablePath));
         }
     }
@@ -68,6 +75,12 @@ public sealed partial class PlayerViewModel : ObservableObject
     // this already-computed value, same principle MainViewModel's runtime bar follows.
     [ObservableProperty]
     private double _progress;
+
+    // User-set volume (0..1), independent of the end-of-show fade — UpdateFadeVolume multiplies
+    // the two together every frame, so a mid-fade volume change and a fade both land on
+    // _audioPlayer.Volume without either overwriting the other's effect.
+    [ObservableProperty]
+    private double _volume = 1.0;
 
     partial void OnIsPlayingChanged(bool value)
     {
@@ -87,10 +100,8 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public void TogglePlayPause() => IsPlaying = !IsPlaying;
 
-    // ←/→ (spec §4.7) step to the adjacent slide's start. Deliberately doesn't touch _audioPlayer
-    // — reseeking a possibly-multi-track playlist to an arbitrary mid-show point is real scope
-    // (which track, what offset into it) this milestone doesn't need; audio just keeps playing
-    // from wherever it already is. Flagged plainly rather than left to be discovered.
+    // ←/→ (spec §4.7) step to the adjacent slide's start, taking the audio along to the
+    // equivalent point in the Loop/Trim/FitSlides track sequence (AudioSequencer.Locate).
     public void NextSlide() => SeekToSlide(SlideTimeline.Locate(_project, CurrentPosition()).SlideIndex + 1);
 
     public void PreviousSlide() => SeekToSlide(SlideTimeline.Locate(_project, CurrentPosition()).SlideIndex - 1);
@@ -103,6 +114,59 @@ public sealed partial class PlayerViewModel : ObservableObject
         {
             _playStopwatch.Restart();
         }
+
+        SeekAudioTo(_basePosition);
+    }
+
+    private void SeekAudioTo(TimeSpan position)
+    {
+        if (_audioPlayer is null)
+        {
+            return;
+        }
+
+        var trackDurations = _project.AudioTracks.Select(track => TimeSpan.FromMilliseconds(track.DurationMs)).ToList();
+        AudioSequencer.AudioPosition? located = AudioSequencer.Locate(_project.AudioMatch, trackDurations, position);
+        if (located is null)
+        {
+            // Trim/FitSlides landed past the last track (or there's nothing to play) — silence,
+            // not a track restarted from 0.
+            _audioPlayer.Pause();
+            return;
+        }
+
+        if (located.Value.TrackIndex != _currentAudioTrackIndex)
+        {
+            _currentAudioTrackIndex = located.Value.TrackIndex;
+            _pendingAudioSeek = located.Value.Offset;
+            _audioPlayer.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[_currentAudioTrackIndex].PlayablePath));
+        }
+        else
+        {
+            _audioPlayer.PlaybackSession.Position = located.Value.Offset;
+        }
+
+        if (IsPlaying)
+        {
+            _audioPlayer.Play();
+        }
+        else
+        {
+            _audioPlayer.Pause();
+        }
+    }
+
+    // Mirrors MainViewModel.OnPreviewOpened: a position set on _audioPlayer before its new Source
+    // finishes opening isn't reliably kept, so a cross-track seek stashes the offset here and
+    // applies it once MediaOpened actually fires.
+    private void OnAudioOpened(MediaPlayer sender, object args)
+    {
+        if (_pendingAudioSeek > TimeSpan.Zero)
+        {
+            sender.PlaybackSession.Position = _pendingAudioSeek;
+        }
+
+        _pendingAudioSeek = TimeSpan.Zero;
     }
 
     private TimeSpan CurrentPosition() => IsPlaying ? _basePosition + _playStopwatch.Elapsed : _basePosition;
@@ -221,9 +285,10 @@ public sealed partial class PlayerViewModel : ObservableObject
         }
 
         TimeSpan remaining = _project.Runtime - t;
-        _audioPlayer.Volume = remaining < AudioFadeOut.Duration
+        double fade = remaining < AudioFadeOut.Duration
             ? Math.Clamp(remaining.TotalSeconds / AudioFadeOut.Duration.TotalSeconds, 0, 1)
             : 1.0;
+        _audioPlayer.Volume = Volume * fade;
     }
 
     private void PublishProgress(TimeSpan t)
@@ -282,6 +347,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (_audioPlayer is not null)
         {
             _audioPlayer.MediaEnded -= OnAudioTrackEnded;
+            _audioPlayer.MediaOpened -= OnAudioOpened;
             _audioPlayer.Dispose();
         }
     }

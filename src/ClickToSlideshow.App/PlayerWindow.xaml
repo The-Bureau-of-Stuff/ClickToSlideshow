@@ -37,29 +37,54 @@
                 Value="{x:Bind ViewModel.Progress, Mode=OneWay}"
                 Foreground="White"/>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="24">
-                <Button
-                    x:Uid="PlayerPreviousButton"
-                    Style="{StaticResource IconButtonStyle}"
-                    Click="PreviousButton_Click">
-                    <FontIcon Glyph="&#xE892;" FontSize="20" Foreground="White"/>
-                </Button>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
 
-                <Button
-                    x:Name="PlayPauseButton"
-                    x:Uid="PlayerPlayPauseButton"
-                    Style="{StaticResource IconButtonStyle}"
-                    Click="PlayPauseButton_Click">
-                    <FontIcon x:Name="PlayPauseIcon" Glyph="&#xE768;" FontSize="24" Foreground="White"/>
-                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="24">
+                    <Button
+                        x:Uid="PlayerPreviousButton"
+                        Style="{StaticResource IconButtonStyle}"
+                        Click="PreviousButton_Click">
+                        <FontIcon Glyph="&#xE892;" FontSize="20" Foreground="White"/>
+                    </Button>
 
-                <Button
-                    x:Uid="PlayerNextButton"
-                    Style="{StaticResource IconButtonStyle}"
-                    Click="NextButton_Click">
-                    <FontIcon Glyph="&#xE893;" FontSize="20" Foreground="White"/>
-                </Button>
-            </StackPanel>
+                    <Button
+                        x:Name="PlayPauseButton"
+                        x:Uid="PlayerPlayPauseButton"
+                        Style="{StaticResource IconButtonStyle}"
+                        Click="PlayPauseButton_Click">
+                        <FontIcon x:Name="PlayPauseIcon" Glyph="&#xE768;" FontSize="24" Foreground="White"/>
+                    </Button>
+
+                    <Button
+                        x:Uid="PlayerNextButton"
+                        Style="{StaticResource IconButtonStyle}"
+                        Click="NextButton_Click">
+                        <FontIcon Glyph="&#xE893;" FontSize="20" Foreground="White"/>
+                    </Button>
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Spacing="8">
+                    <FontIcon Glyph="&#xE995;" FontSize="16" Foreground="White"/>
+                    <Slider
+                        x:Uid="PlayerVolumeSlider"
+                        Width="120"
+                        Minimum="0"
+                        Maximum="1"
+                        StepFrequency="0.05"
+                        Value="{x:Bind ViewModel.Volume, Mode=TwoWay}"
+                        Foreground="White"/>
+                </StackPanel>
+            </Grid>
         </StackPanel>
     </Grid>
 </Window>

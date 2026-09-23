@@ -64,4 +64,70 @@ public class AudioSequencerTests
 
         Assert.Equal(0, next);
     }
+
+    private static readonly TimeSpan[] TwoTenSecondTracks = [TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10)];
+
+    [Fact]
+    public void Locate_WithinFirstTrack_ReturnsItsOwnOffset()
+    {
+        AudioSequencer.AudioPosition? position =
+            AudioSequencer.Locate(AudioMatch.Trim, TwoTenSecondTracks, TimeSpan.FromSeconds(4));
+
+        Assert.Equal(new AudioSequencer.AudioPosition(0, TimeSpan.FromSeconds(4)), position);
+    }
+
+    [Fact]
+    public void Locate_WithinSecondTrack_ReturnsOffsetPastFirstTrack()
+    {
+        AudioSequencer.AudioPosition? position =
+            AudioSequencer.Locate(AudioMatch.Trim, TwoTenSecondTracks, TimeSpan.FromSeconds(14));
+
+        Assert.Equal(new AudioSequencer.AudioPosition(1, TimeSpan.FromSeconds(4)), position);
+    }
+
+    [Fact]
+    public void Locate_TrimPastLastTrack_ReturnsNullForSilence()
+    {
+        AudioSequencer.AudioPosition? position =
+            AudioSequencer.Locate(AudioMatch.Trim, TwoTenSecondTracks, TimeSpan.FromSeconds(25));
+
+        Assert.Null(position);
+    }
+
+    [Fact]
+    public void Locate_FitSlidesPastLastTrack_ReturnsNullLikeTrim()
+    {
+        AudioSequencer.AudioPosition? position =
+            AudioSequencer.Locate(AudioMatch.FitSlides, TwoTenSecondTracks, TimeSpan.FromSeconds(25));
+
+        Assert.Null(position);
+    }
+
+    [Fact]
+    public void Locate_LoopPastLastTrack_WrapsIntoFirstTrackInstead()
+    {
+        AudioSequencer.AudioPosition? position =
+            AudioSequencer.Locate(AudioMatch.Loop, TwoTenSecondTracks, TimeSpan.FromSeconds(25));
+
+        Assert.Equal(new AudioSequencer.AudioPosition(0, TimeSpan.FromSeconds(5)), position);
+    }
+
+    [Fact]
+    public void Locate_LoopManyCyclesIn_StillWrapsToCorrectTrackAndOffset()
+    {
+        AudioSequencer.AudioPosition? position =
+            AudioSequencer.Locate(AudioMatch.Loop, TwoTenSecondTracks, TimeSpan.FromSeconds(76));
+
+        // 76s / 20s-per-loop = 3 full loops (60s) + 16s in; 16s lands 6s into the second track.
+        Assert.Equal(new AudioSequencer.AudioPosition(1, TimeSpan.FromSeconds(6)), position);
+    }
+
+    [Fact]
+    public void Locate_NoTracks_ReturnsNullForSilence()
+    {
+        AudioSequencer.AudioPosition? position =
+            AudioSequencer.Locate(AudioMatch.Loop, [], TimeSpan.FromSeconds(1));
+
+        Assert.Null(position);
+    }
 }
