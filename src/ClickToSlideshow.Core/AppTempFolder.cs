@@ -6,7 +6,7 @@ namespace ClickToSlideshow.Core;
 // itself, so a crash mid-render can leave one orphaned file here.
 internal static class AppTempFolder
 {
-    public static readonly string Root = Path.Combine(Path.GetTempPath(), "ClickToSlideshow");
+    public static readonly string Root = AppDataFolders.TempRoot;
 
     // Creates Root so callers can write to the returned path straight away.
     public static string NewFilePath(string extension)

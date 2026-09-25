@@ -1,3 +1,5 @@
+using ClickToSlideshow.Core;
+
 namespace ClickToSlideshow.App.Diagnostics;
 
 /// <summary>
@@ -7,12 +9,7 @@ namespace ClickToSlideshow.App.Diagnostics;
 /// </summary>
 public static class AppLog
 {
-    // Same base folder as AppSettings ("ClickTo Slideshow" under LocalApplicationData) and same
-    // reasoning for using Environment.SpecialFolder over Windows.Storage.ApplicationData —
-    // that throws when running unpackaged.
-    public static readonly string LogDirectoryPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "ClickTo Slideshow", "logs");
+    public static readonly string LogDirectoryPath = Path.Combine(AppDataFolders.LocalRoot, "logs");
 
     private const int MaxLogFilesToKeep = 14;
 
