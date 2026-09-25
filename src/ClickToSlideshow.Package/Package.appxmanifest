@@ -14,15 +14,14 @@
        identity page values before submission, byte-identical to the reserved name. Publisher
        must also match the dev cert's Subject exactly for Add-AppxPackage to accept it —
        regenerate the cert after changing this. -->
-  <!-- Version was reset from the earlier placeholder 1.0.0.0 to a real pre-release 0.x scheme
-       (this app hasn't reached a first release) — a one-time downgrade. AppX refuses to install
-       a version lower than one already registered for this Name+Publisher, so any machine with
-       the old 1.0.0.0 dev install needs it removed (Remove-AppxPackage) before this version will
-       install; from here on, bump this value forward, never back below 1.0.0.0's prior effect. -->
+  <!-- 1.0.0.0 was once a placeholder, then reset to a 0.x pre-release scheme, and is now the
+       first release. AppX refuses to install a version lower than or equal to one already
+       registered for this Name+Publisher, so a machine still carrying the original placeholder
+       1.0.0.0 dev install needs Remove-AppxPackage first. Bump forward from here, never back. -->
   <Identity
     Name="TheBureauofStuff.ClickToSlideshow"
     Publisher="CN=00109DDA-AEA6-4FB8-A028-21E22975EBFF"
-    Version="0.5.7.0" />
+    Version="1.0.0.0" />
 
   <Properties>
     <!-- Must match a name reserved in Partner Center character-for-character, or
