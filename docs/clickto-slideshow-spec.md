@@ -377,7 +377,10 @@ Three writers over one model. Each covers a property the others don't.
   slides. **This is the one genuinely awkward piece of OOXML in the project** — budget for it
   and verify in real PowerPoint, not just by schema validity.
 - **Embed the project JSON as a custom XML part**, so the deck round-trips back into an
-  editable project. PowerPoint ignores parts it does not recognise.
+  editable project. PowerPoint ignores parts it does not recognise. Source paths inside it
+  are stored as **bare filenames** (decided 2026-09-26, before release): a deck is meant to be
+  shared and any path discloses folder names or the user name. Reopening finds sources beside the
+  .pptx only.
 - Write original filename and Date Taken into each slide's notes, so the archive is
   self-documenting without our app.
 

@@ -104,8 +104,10 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
 - `src/ClickToSlideshow.Core/Pptx/PptxProjectReader.cs` (M5) — the read half of the round-trip:
   extracts the embedded custom XML part and hands it to `SlideshowProjectFile.FromJson`, the
   exact DTO mapping the JSON loader uses (both loaders now go through `SlideshowProjectFile.ToJson`/
-  `FromJson`, with `Save`/`Load` as thin file-I/O wrappers, so JSON and PPTX projects resolve
-  relative paths identically).
+  `FromJson`, with `Save`/`Load` as thin file-I/O wrappers). The PPTX writer passes
+  `Path.GetFileName` as the path mapping, so a deck stores bare filenames, not relative paths
+  (a shared deck must not disclose folder names or the user name); on reopen they resolve against
+  the deck's folder, so sources beside the .pptx are found and the rest are reported missing.
 - `src/ClickToSlideshow.Cli/Program.cs` — CLI entry point (`--list`/`--audio`/`--output`/etc.).
 - `src/ClickToSlideshow.App/ViewModels/MainViewModel.cs` — grid/audio-strip state: load (folder
   path or `--list`/`--skipped`), sort, drag-reorder, rotate, remove, undo (20-deep), audio-track

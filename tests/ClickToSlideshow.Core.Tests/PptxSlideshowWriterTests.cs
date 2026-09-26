@@ -64,6 +64,25 @@ public class PptxSlideshowWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task WriteAsync_SourcesInAnotherFolder_EmbedsBareFileNamesOnly()
+    {
+        // A shared deck must not disclose folder names: a relative path back out of the deck's
+        // folder ("..\first.jpg") or an absolute one would show up in the raw embedded part.
+        SlideshowProject project = await BuildProjectAsync(withAudio: true);
+        string deckPath = Path.Combine(_tempDirectory, "decks", "show.pptx");
+
+        await PptxSlideshowWriter.WriteAsync(project, deckPath);
+
+        using PresentationDocument document = PresentationDocument.Open(deckPath, isEditable: false);
+        using var reader = new StreamReader(document.PresentationPart!.CustomXmlParts.Single().GetStream());
+        string embedded = await reader.ReadToEndAsync();
+        Assert.Contains("first.jpg", embedded);
+        Assert.Contains("track.wav", embedded);
+        Assert.DoesNotContain("..", embedded);
+        Assert.DoesNotContain("ClickToSlideshowTests", embedded);
+    }
+
+    [Fact]
     public async Task WriteAsync_ThenReadEmbeddedProject_RoundTripsProjectSettings()
     {
         SlideshowProject project = await BuildProjectAsync(withAudio: true);

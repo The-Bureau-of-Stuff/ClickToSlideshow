@@ -61,7 +61,14 @@ public static class SlideshowProjectFile
     /// custom XML part (spec §4.8), so both use the exact same DTO mapping and relative-path
     /// convention.
     /// </summary>
-    public static string ToJson(SlideshowProject project, string baseDirectory)
+    public static string ToJson(SlideshowProject project, string baseDirectory) =>
+        ToJson(project, sourcePath => Path.GetRelativePath(baseDirectory, sourcePath));
+
+    /// <summary>
+    /// As above, but <paramref name="storedPath"/> decides what each source path is written as —
+    /// the PPTX writer stores the bare file name so a shared deck doesn't disclose folder names.
+    /// </summary>
+    public static string ToJson(SlideshowProject project, Func<string, string> storedPath)
     {
         var dto = new ProjectDto
         {
@@ -69,7 +76,7 @@ public static class SlideshowProjectFile
             Slides = project.Slides
                 .Select(slide => new SlideDto
                 {
-                    SourcePath = Path.GetRelativePath(baseDirectory, slide.SourcePath),
+                    SourcePath = storedPath(slide.SourcePath),
                     DurationMs = slide.DurationMs,
                     RotationDegrees = slide.RotationDegrees,
                     TransitionIn = slide.TransitionIn,
@@ -78,7 +85,7 @@ public static class SlideshowProjectFile
             AudioTracks = project.AudioTracks
                 .Select(track => new AudioTrackDto
                 {
-                    SourcePath = Path.GetRelativePath(baseDirectory, track.SourcePath),
+                    SourcePath = storedPath(track.SourcePath),
                     DurationMs = track.DurationMs,
                 })
                 .ToList(),

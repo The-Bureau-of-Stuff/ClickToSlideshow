@@ -91,7 +91,7 @@ public static class PptxSlideshowWriter
                 });
             }
 
-            EmbedProjectJson(presentationPart, project, outputPath);
+            EmbedProjectJson(presentationPart, project);
 
             presentationPart.Presentation.Save();
         }
@@ -572,12 +572,14 @@ public static class PptxSlideshowWriter
     /// can reconstruct the project on Open. Uses the *original* project, not any
     /// <c>EffectiveProject</c>-scaled snapshot the caller rendered slides from, so reopening
     /// restores the user's exact authored values — the same contract <see cref="SlideshowProjectFile.Save"/>
-    /// makes for JSON.
+    /// makes for JSON. Sources are stored as bare file names, not relative paths: a deck gets
+    /// shared, and a relative path discloses folder names (an absolute one, when the photos are on
+    /// another drive, discloses the user name). The cost is that reopening finds the sources only
+    /// when they sit beside the .pptx; missing ones are reported like any moved file.
     /// </summary>
-    private static void EmbedProjectJson(PresentationPart presentationPart, SlideshowProject project, string outputPath)
+    private static void EmbedProjectJson(PresentationPart presentationPart, SlideshowProject project)
     {
-        string baseDirectory = Path.GetDirectoryName(Path.GetFullPath(outputPath))!;
-        string json = SlideshowProjectFile.ToJson(project, baseDirectory);
+        string json = SlideshowProjectFile.ToJson(project, Path.GetFileName);
 
         // Wrapped in a real XML element (not raw JSON bytes typed as XML) so the part is
         // well-formed and identifiable by PptxProjectReader — see PptxProjectXmlContract.
