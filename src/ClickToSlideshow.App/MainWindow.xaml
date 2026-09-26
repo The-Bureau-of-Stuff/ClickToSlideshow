@@ -79,8 +79,7 @@
                     <Button
                         x:Uid="PlayButton"
                         Click="PlayButton_Click"
-                        Background="{ThemeResource AccentButtonBackground}"
-                        BorderBrush="{ThemeResource AccentButtonBorderBrush}">
+                        Style="{StaticResource AccentButtonStyle}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Glyph="&#xE768;" FontSize="14"/>
                             <TextBlock x:Uid="PlayButtonText"/>
