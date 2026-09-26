@@ -122,7 +122,9 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   source-derived name: it avoids the Save dialog's own folder-name-autocomplete collision).
 - `src/ClickToSlideshow.App/ViewModels/SlideItem.cs` — wraps one `Slide`; domain fields
   (duration/rotation/transition override) write through to the underlying `Slide`, UI-only
-  fields (thumbnail, loading/error state, selection) stay local.
+  fields (thumbnail, loading/error state, selection) stay local. The tile's chrome pill has a
+  "Set transition into this slide" menu (`TileTransition_Click`) that sets or clears the
+  override; the tile's filename shows the full name in a tooltip when trimmed.
 - `src/ClickToSlideshow.App/MainWindow.xaml(.cs)` — the single editor window: toolbar, options
   expander, slide `GridView`, audio strip, runtime bar, preview overlay.
 - `src/ClickToSlideshow.App/App.xaml.cs` — unpackaged launch: `--list`/`--skipped` (the M6

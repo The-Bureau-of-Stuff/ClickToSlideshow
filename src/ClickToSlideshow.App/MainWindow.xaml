@@ -466,6 +466,7 @@
                                             CornerRadius="4" Padding="6,2" Margin="0,0,4,0">
                                             <TextBlock
                                                 Text="{x:Bind FileName}"
+                                                ToolTipService.ToolTip="{x:Bind FileName}"
                                                 Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                                 FontSize="11"
                                                 TextTrimming="CharacterEllipsis" MaxLines="1"/>
@@ -503,6 +504,27 @@
                                                                 ValueChanged="DurationNumberBox_ValueChanged"
                                                                 Width="180"/>
                                                         </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                                <!-- Each item carries the tile's SlideItem in Tag and the
+                                                     TransitionKind name in CommandParameter (no Command is
+                                                     set — it's just a spare slot on MenuFlyoutItem, since a
+                                                     flyout in a DataTemplate can't reach the tile's
+                                                     DataContext). No CommandParameter = project default. -->
+                                                <Button x:Uid="TileSetTransitionButton" Style="{StaticResource IconButtonStyle}">
+                                                    <FontIcon Glyph="&#xE8AB;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                                    <Button.Flyout>
+                                                        <MenuFlyout>
+                                                            <MenuFlyoutItem x:Uid="TileTransitionDefaultItem" Tag="{x:Bind}" Click="TileTransition_Click"/>
+                                                            <MenuFlyoutSeparator/>
+                                                            <MenuFlyoutItem x:Uid="TileTransitionCrossfadeItem" Tag="{x:Bind}" CommandParameter="Crossfade" Click="TileTransition_Click"/>
+                                                            <MenuFlyoutItem x:Uid="TileTransitionCutItem" Tag="{x:Bind}" CommandParameter="Cut" Click="TileTransition_Click"/>
+                                                            <MenuFlyoutItem x:Uid="TileTransitionFadeThroughBlackItem" Tag="{x:Bind}" CommandParameter="FadeThroughBlack" Click="TileTransition_Click"/>
+                                                            <MenuFlyoutItem x:Uid="TileTransitionPushLeftItem" Tag="{x:Bind}" CommandParameter="PushLeft" Click="TileTransition_Click"/>
+                                                            <MenuFlyoutItem x:Uid="TileTransitionPushRightItem" Tag="{x:Bind}" CommandParameter="PushRight" Click="TileTransition_Click"/>
+                                                            <MenuFlyoutItem x:Uid="TileTransitionPushUpItem" Tag="{x:Bind}" CommandParameter="PushUp" Click="TileTransition_Click"/>
+                                                            <MenuFlyoutItem x:Uid="TileTransitionPushDownItem" Tag="{x:Bind}" CommandParameter="PushDown" Click="TileTransition_Click"/>
+                                                        </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
                                                 <Button x:Uid="TileRemoveButton" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="RemoveButton_Click">

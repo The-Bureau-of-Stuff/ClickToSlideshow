@@ -109,6 +109,16 @@
   <data name="TileSetDurationButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Set duration</value></data>
   <data name="TileSetDurationButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Set duration</value></data>
   <data name="DurationNumberBox.Header" xml:space="preserve"><value>Duration (ms), 0 = default</value></data>
+  <data name="TileSetTransitionButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Set transition into this slide</value></data>
+  <data name="TileSetTransitionButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Set transition into this slide</value></data>
+  <data name="TileTransitionDefaultItem.Text" xml:space="preserve"><value>Use project default</value></data>
+  <data name="TileTransitionCrossfadeItem.Text" xml:space="preserve"><value>Crossfade</value></data>
+  <data name="TileTransitionCutItem.Text" xml:space="preserve"><value>Cut</value></data>
+  <data name="TileTransitionFadeThroughBlackItem.Text" xml:space="preserve"><value>Fade through black</value></data>
+  <data name="TileTransitionPushLeftItem.Text" xml:space="preserve"><value>Push left</value></data>
+  <data name="TileTransitionPushRightItem.Text" xml:space="preserve"><value>Push right</value></data>
+  <data name="TileTransitionPushUpItem.Text" xml:space="preserve"><value>Push up</value></data>
+  <data name="TileTransitionPushDownItem.Text" xml:space="preserve"><value>Push down</value></data>
 
   <!-- Slides / audio section headers -->
   <data name="SlidesHeaderLabel.Text" xml:space="preserve"><value>SLIDES</value></data>

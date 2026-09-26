@@ -477,6 +477,17 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void TileTransition_Click(object sender, RoutedEventArgs e)
+    {
+        var menuItem = (MenuFlyoutItem)sender;
+        if (menuItem.Tag is SlideItem item)
+        {
+            item.TransitionIn = menuItem.CommandParameter is string kindName
+                ? Enum.Parse<TransitionKind>(kindName)
+                : null;
+        }
+    }
+
     // NumberBox's Minimum=0 doubles as "use the project default" (SlideItem.DurationMsOrZero) —
     // 0 or NaN both clear the override rather than writing a nonsensical zero-length slide.
     private void DurationNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
