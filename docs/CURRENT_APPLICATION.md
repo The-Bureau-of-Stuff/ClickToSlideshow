@@ -166,10 +166,9 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   the Start-tile/taskbar image set, the `windows.comServer` extension resolving the shell
   extension's CLSID to `ClickToSlideshow.ShellExtension.dll` via a surrogate host (no registry
   writes), and `windows.fileExplorerContextMenus` binding that same CLSID to both `Type="*"`
-  and `Type="Directory"` selections. `Identity Name`/`Publisher` are placeholders (a fresh
-  self-signed-cert-style GUID, not a real Partner Center identity) pending the real name
-  reservation — same deferred-identity pattern `Img2PDF.Package` used, see that manifest's own
-  comment. `tools/generate-icons.py` (ported from `Img2PDF`'s script, geometry kept in lockstep
+  and `Type="Directory"` selections. `Identity Name`/`Publisher` are the real Partner Center
+  Product identity values (confirmed 2026-09-26); `Publisher` is per account, so it is the same
+  as `Img2PDF.Package`'s. `tools/generate-icons.py` (ported from `Img2PDF`'s script, geometry kept in lockstep
   with `docs/icon-fanned-frames_1.svg`) generates the full Images/ asset set from one vector
   definition: a fanned stack of three landscape frames on a teal (`#0F6E63`) tile, the front
   frame carrying an amber (`#F2A03D`) foot band with a white play-triangle knockout.
@@ -538,11 +537,10 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     elevation. Re-testing after a rebuild just needs a fresh `.msix` build and re-running
     `Add-AppxPackage`; regenerating the cert is only needed if the manifest's `Publisher`
     changes.
-  - **`Identity Name`/`Publisher` in `Package.appxmanifest` are placeholders**, not a real
-    Partner Center reservation — see the Key Files entry above. Must be replaced (and the dev
-    cert regenerated to match) before any real submission; `docs/store/clickto-slideshow-listing.md`
-    already reserves the product name `ClickTo: Slideshow` in Partner Center language, but the
-    manifest identity itself hasn't been through that flow yet.
+  - **`Identity Name`/`Publisher` in `Package.appxmanifest` match Partner Center** (checked
+    2026-09-26 against the Product identity page, including the Package Family Name of the
+    installed build). The local signing cert is this app's own self-signed one (same Publisher
+    subject as ClickTo: PDF's, but a separate key).
   - **A build-order gotcha worth knowing:** a plain `dotnet build`/`dotnet restore` on `.App`
     without `-r win-x64` regenerates `.Core`'s `obj/project.assets.json` *without* the
     `net8.0-windows10.0.19041/win-x64` restore target the wapproj's publish-profile build

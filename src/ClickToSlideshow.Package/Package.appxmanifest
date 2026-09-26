@@ -9,18 +9,17 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap rescap">
 
-  <!-- Placeholder pending the real Partner Center name reservation (spec §6 M7 / M8) — Name,
-       Publisher and PublisherDisplayName must be replaced with Partner Center's Product
-       identity page values before submission, byte-identical to the reserved name. Publisher
-       must also match the dev cert's Subject exactly for Add-AppxPackage to accept it —
-       regenerate the cert after changing this. -->
+  <!-- Name, Publisher and PublisherDisplayName are the Partner Center Product identity values
+       for this app (confirmed 2026-09-26); Publisher is per account, so it is the same as
+       ClickTo: PDF's. Publisher must match the dev cert's Subject exactly for Add-AppxPackage
+       to accept a local sideload. -->
   <!-- 1.0.0.0 was once a placeholder, then reset to a 0.x pre-release scheme, and is now the
        first release. AppX refuses to install a version lower than or equal to one already
        registered for this Name+Publisher, so a machine still carrying the original placeholder
        1.0.0.0 dev install needs Remove-AppxPackage first. Bump forward from here, never back. -->
   <Identity
     Name="TheBureauofStuff.ClickToSlideshow"
-    Publisher="CN=00109DDA-AEA6-4FB8-A028-21E22975EBFF"
+    Publisher="CN=6ACAA7C7-CCDB-4E63-ABCE-1383DE9B3AE4"
     Version="1.0.0.0" />
 
   <Properties>
