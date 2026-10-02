@@ -1,0 +1,36 @@
+# ClickTo: Slideshow — Release notes
+
+## 1.0.0 — September 2026
+
+First release on the Microsoft Store.
+
+- **Right-click to start.** Select photos in File Explorer, and a music track too if you want
+  one, right-click, and choose **Create slideshow**. Photos from several folders work as easily
+  as photos from one, and nothing is imported or copied into a library.
+- **Arrange your pictures.** Photos appear as large thumbnails in a grid. Drag them into order
+  or move them with Ctrl and the arrow keys, rotate anything sideways, remove pictures you don't
+  want, and undo up to twenty steps. Double-click a picture for a full-size preview.
+- **Sensible starting order.** Pictures arrive in natural filename order (IMG_2 before
+  IMG_10). You can instead sort by date taken or date modified, or reverse the order.
+- **Timing and transitions.** Set how long each picture stays on screen, one at a time or all
+  at once. Choose from seven transitions: a straight cut, a crossfade, a fade through black,
+  or a push in any of four directions.
+- **Music that fits.** A runtime bar shows the slideshow's length against the music's, so you
+  can see at a glance whether they match. Loop the music to fill, trim it, or stretch the
+  slides to fit the song exactly.
+- **Play fullscreen** on whichever monitor you choose, while the editor stays on the other.
+- **Three ways to save:**
+  - an **MP4 video** that plays on phones, televisions and USB sticks;
+  - an editable **PowerPoint** file with your pictures, timings, transitions and music all
+    embedded;
+  - a **project file**, so you can come back and keep working later.
+- **Formats.** Photos: JPG, JPEG, PNG, HEIC, HEIF, WEBP, AVIF, TIF, TIFF, BMP and camera RAW.
+  Music: MP3, WAV, FLAC, M4A, AAC, WMA, OGG and Opus. Formats Windows can't play directly are
+  converted automatically on your own PC.
+  - If a free Microsoft extension needed for HEIC or RAW photos is missing, the app names it
+    and links to it in the Microsoft Store.
+- **Private by design.** No account, no telemetry, no network connections of any kind. Your
+  photos and music are opened read-only and never changed.
+- **Diagnostics.** Errors are recorded in a log that stays on your PC and is never sent
+  anywhere. The About box can copy diagnostic info, open the log folder, or start a problem
+  report by email.
