@@ -3,7 +3,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:ClickToSlideshow.App.ViewModels"
-    xmlns:converters="using:ClickToSlideshow.App.Converters">
+    xmlns:converters="using:ClickToSlideshow.App.Converters"
+    xmlns:about="using:Bureau.Common.About">
 
     <Grid x:Name="RootGrid" Background="{ThemeResource AppCanvasBackgroundBrush}">
         <Grid.Resources>
@@ -893,36 +894,17 @@
                 Foreground="White" FontSize="14"/>
         </Grid>
 
-        <!-- MIT requires the copyright/permission notice be included with distributed copies of
-             the software; the packages below all ship compiled into this app (or its shell
-             extension). Attribution text is fixed (only AppVersionText is data-bound), so it's
-             plain literal content rather than anything sourced from a converter or resource.
-             Win2D's own nuspec licenseUrl is a dead 2014 WebPI EULA link (stale metadata predating
-             NuGet's SPDX `license` field) — confirmed MIT via the project's actual LICENSE.txt at
-             github.com/microsoft/Win2D before listing it here as MIT rather than skipping it. -->
-        <ContentDialog
-            x:Name="AboutDialog"
-            x:Uid="AboutDialog"
-            DefaultButton="Close">
-            <ScrollViewer MaxHeight="400" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="12" Width="420">
-                    <TextBlock TextWrapping="Wrap">
-                        <Run x:Name="AppVersionText"/>
-                        <LineBreak/>
-                        <Run x:Name="AppDescriptionRun"/>
-                    </TextBlock>
-
-                    <!-- Local-only diagnostics — nothing here is ever sent anywhere (no
-                         telemetry, no network calls, per CLAUDE.md). Just gives a user hitting a
-                         bug something to hand to support instead of "it just closed". -->
-                    <TextBlock x:Uid="DiagnosticsHeading" FontWeight="SemiBold"/>
-                    <StackPanel Spacing="8">
-                        <Button x:Uid="CopyDiagnosticInfoButton" Style="{StaticResource AccentButtonStyle}" Click="CopyDiagnosticInfoButton_Click" HorizontalAlignment="Stretch"/>
-                        <Button x:Uid="OpenLogsFolderButton" Style="{StaticResource AccentButtonStyle}" Click="OpenLogsFolderButton_Click" HorizontalAlignment="Stretch"/>
-                        <Button x:Uid="ReportProblemButton" Style="{StaticResource AccentButtonStyle}" Click="ReportProblemButton_Click" HorizontalAlignment="Stretch"/>
-                    </StackPanel>
-
-                    <TextBlock Text="Third-party software" FontWeight="SemiBold"/>
+        <!-- Shared Bureau.Common dialog: version, cross-promotion and diagnostics come from there;
+             ProductName, Description and LogDirectoryPath are set in code-behind. -->
+        <about:AboutDialog x:Name="AboutDialog">
+            <!-- MIT requires the copyright/permission notice be included with distributed copies of
+                 the software; the packages below all ship compiled into this app (or its shell
+                 extension). Win2D's own nuspec licenseUrl is a dead 2014 WebPI EULA link (stale
+                 metadata predating NuGet's SPDX `license` field) — confirmed MIT via the project's
+                 actual LICENSE.txt at github.com/microsoft/Win2D before listing it here as MIT
+                 rather than skipping it. -->
+            <about:AboutDialog.ThirdPartyNotices>
+                <StackPanel Spacing="12">
                     <TextBlock TextWrapping="Wrap" FontSize="12">
                         Win2D — Copyright (c) Microsoft Corporation. All rights reserved.
                         <LineBreak/>
@@ -992,8 +974,8 @@
                         DAMAGE.
                     </TextBlock>
                 </StackPanel>
-            </ScrollViewer>
-        </ContentDialog>
+            </about:AboutDialog.ThirdPartyNotices>
+        </about:AboutDialog>
 
         <!-- Confirms before Open replaces whatever is already loaded (spec's own flagged gap —
              see OpenButton_Click). Gated on "is there anything to lose", not exact dirty-tracking:

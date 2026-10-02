@@ -21,6 +21,10 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClickToSlideshow.ShellExten
 EndProject
 Project("{C7167F0D-BC9F-4E6E-AFE1-012C56B48DB5}") = "ClickToSlideshow.Package", "src\ClickToSlideshow.Package\ClickToSlideshow.Package.wapproj", "{E0A34BB7-9530-4617-AC17-BC31441CC778}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "external", "external", "{A288BEE0-695A-BEEA-455C-649571D89326}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bureau.Common", "external\Bureau.Common\src\Bureau.Common\Bureau.Common.csproj", "{B463B829-3918-4AEA-992D-48434F447C06}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -115,6 +119,18 @@ Global
 		{E0A34BB7-9530-4617-AC17-BC31441CC778}.Release|x64.Build.0 = Release|x64
 		{E0A34BB7-9530-4617-AC17-BC31441CC778}.Release|x86.ActiveCfg = Release|x64
 		{E0A34BB7-9530-4617-AC17-BC31441CC778}.Release|x86.Build.0 = Release|x64
+		{B463B829-3918-4AEA-992D-48434F447C06}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Debug|x64.Build.0 = Debug|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Debug|x86.Build.0 = Debug|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Release|x64.ActiveCfg = Release|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Release|x64.Build.0 = Release|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Release|x86.ActiveCfg = Release|Any CPU
+		{B463B829-3918-4AEA-992D-48434F447C06}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -127,5 +143,6 @@ Global
 		{BF04CF75-D074-40D8-8DBD-18A19AAE5A3B} = {55FE45A1-8ED1-405A-9BE0-6EAA79015F52}
 		{C9BA66FE-22CB-4377-846E-999E5B4F6B16} = {55FE45A1-8ED1-405A-9BE0-6EAA79015F52}
 		{E0A34BB7-9530-4617-AC17-BC31441CC778} = {55FE45A1-8ED1-405A-9BE0-6EAA79015F52}
+		{B463B829-3918-4AEA-992D-48434F447C06} = {A288BEE0-695A-BEEA-455C-649571D89326}
 	EndGlobalSection
 EndGlobal

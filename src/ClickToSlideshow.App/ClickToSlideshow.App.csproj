@@ -36,6 +36,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ClickToSlideshow.Core\ClickToSlideshow.Core.csproj" />
+    <!-- Shared About dialog, theme and rating prompt; a git submodule (clone recursively, see CLAUDE.md). -->
+    <ProjectReference Include="..\..\external\Bureau.Common\src\Bureau.Common\Bureau.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>

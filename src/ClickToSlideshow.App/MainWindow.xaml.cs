@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
+using Bureau.Common;
 using ClickToSlideshow.App.Diagnostics;
 using ClickToSlideshow.App.State;
 using ClickToSlideshow.App.ViewModels;
@@ -14,7 +14,6 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Windows.ApplicationModel.Resources;
-using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.Storage.Streams;
@@ -77,7 +76,9 @@ public sealed partial class MainWindow : Window
         SlidesGridView.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(SlidesGridView_KeyDown), true);
 
         Title = ResourceLoader.GetString("WindowTitle");
-        AppDescriptionRun.Text = ResourceLoader.GetString("AppDescriptionText");
+        AboutDialog.ProductName = ResourceLoader.GetString("WindowTitle");
+        AboutDialog.Description = ResourceLoader.GetString("AppDescriptionText");
+        AboutDialog.LogDirectoryPath = AppLog.LogDirectoryPath;
         var viewModel = new MainViewModel(DispatcherQueue);
         RootGrid.DataContext = viewModel;
         viewModel.PropertyChanged += (_, args) =>
@@ -91,12 +92,6 @@ public sealed partial class MainWindow : Window
             }
         };
 
-        // The native titlebar isn't part of the XAML visual tree, so it doesn't pick up the
-        // client area's dark theme on its own — DWM draws it separately and defaults to light
-        // regardless of what ThemeResource the rest of the window resolves to. ActualTheme
-        // already reflects the system app-mode setting (no RequestedTheme override anywhere in
-        // this app), so mirror it into DWM explicitly, and again on ActualThemeChanged in case
-        // the user flips Windows' theme while the app is running.
         IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
         // Package.appxmanifest's Square44x44Logo only covers the Start tile/pinned-shortcut
@@ -106,9 +101,7 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.WindowId windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
         Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId).SetIcon("Assets\\ClickToSlideshow.ico");
 
-        ApplyTitleBarTheme(hwnd, RootGrid.ActualTheme == ElementTheme.Dark);
-        RootGrid.ActualThemeChanged += (sender, _) =>
-            ApplyTitleBarTheme(hwnd, ((FrameworkElement)sender).ActualTheme == ElementTheme.Dark);
+        TitleBarTheme.Follow(this, RootGrid);
 
         AppSettingsData settings = AppSettings.Load();
         ZoomSlider.Value = settings.ZoomValue;
@@ -124,17 +117,6 @@ public sealed partial class MainWindow : Window
         };
 
         return viewModel;
-    }
-
-    private const int DwmwaUseImmersiveDarkMode = 20;
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
-
-    private static void ApplyTitleBarTheme(IntPtr hwnd, bool useDarkMode)
-    {
-        int value = useDarkMode ? 1 : 0;
-        DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref value, sizeof(int));
     }
 
     // Source of truth stays GridView.SelectedItems; this just mirrors it onto each SlideItem so
@@ -239,6 +221,7 @@ public sealed partial class MainWindow : Window
 
         _saveCts = new CancellationTokenSource();
         var progress = new Progress<RenderProgress>(report => DispatcherQueue.TryEnqueue(() => ShowSaveProgress(report)));
+        bool saved = false;
 
         try
         {
@@ -246,6 +229,7 @@ public sealed partial class MainWindow : Window
             _lastSavedPath = file.Path;
             SaveSuccessInfoBar.Message = file.Name;
             SaveSuccessInfoBar.IsOpen = true;
+            saved = true;
         }
         catch (OperationCanceledException)
         {
@@ -263,6 +247,11 @@ public sealed partial class MainWindow : Window
             _saveCts.Dispose();
             _saveCts = null;
             _isSaving = false;
+        }
+
+        if (saved)
+        {
+            await OfferRatingIfSessionCleanAsync();
         }
     }
 
@@ -288,12 +277,14 @@ public sealed partial class MainWindow : Window
         }
 
         _isSaving = true;
+        bool saved = false;
         try
         {
             await ViewModel.RenderPptxAsync(file.Path, CancellationToken.None);
             _lastSavedPath = file.Path;
             SaveSuccessInfoBar.Message = file.Name;
             SaveSuccessInfoBar.IsOpen = true;
+            saved = true;
         }
         catch (Exception ex)
         {
@@ -303,6 +294,26 @@ public sealed partial class MainWindow : Window
         finally
         {
             _isSaving = false;
+        }
+
+        if (saved)
+        {
+            await OfferRatingIfSessionCleanAsync();
+        }
+    }
+
+    // Only after a finished video or PowerPoint, not a project-file save, which is a checkpoint
+    // mid-work. And only when nothing went wrong this session: a photo that failed to decode (a
+    // missing codec included), a file skipped at load (undecodable audio among them) or an earlier
+    // failed load or save means the app let the user down, and the Store prompt must never reach
+    // them then (Bureau.Common RatingPrompt). ErrorMessage is only cleared when a new load starts,
+    // so checking it after the save still sees a failure from earlier in the session. Called after
+    // the save's finally, so the progress row is already gone.
+    private async Task OfferRatingIfSessionCleanAsync()
+    {
+        if (ViewModel.ErrorMessage is null && !ViewModel.HasSkippedFiles && !ViewModel.Slides.Any(s => s.HasError))
+        {
+            await RatingPrompt.RequestOnceAsync(this);
         }
     }
 
@@ -363,63 +374,8 @@ public sealed partial class MainWindow : Window
 
     private async void AboutButton_Click(object sender, RoutedEventArgs e)
     {
-        Version? version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        AppVersionText.Text = version is not null
-            ? string.Format(ResourceLoader.GetString("AppVersionFormat"), version.ToString(3))
-            : ResourceLoader.GetString("WindowTitle");
-
         AboutDialog.XamlRoot = RootGrid.XamlRoot;
         await AboutDialog.ShowAsync();
-    }
-
-    // Dedicated "Bureau of Stuff" support account, deliberately not the developer's personal
-    // address — shared across whatever future releases use the same account (matches
-    // Img2PDF.App and docs/store/clickto-slideshow-listing.md).
-    private const string SupportEmail = "thebureauofstuff@gmail.com";
-
-    private void CopyDiagnosticInfoButton_Click(object sender, RoutedEventArgs e)
-    {
-        var package = new DataPackage();
-        package.SetText(BuildDiagnosticInfo());
-        Clipboard.SetContent(package);
-    }
-
-    // Microsoft.UI.Xaml.dll's own assembly version does NOT track the WindowsAppSDK package
-    // version (confirmed in Img2PDF.App) — kept as a manually-updated constant instead of reading
-    // it off the assembly, so a version-specific bug report isn't actively misleading. Bump
-    // alongside the PackageReference versions in ClickToSlideshow.App.csproj.
-    private const string WindowsAppSdkVersion = "2.3.1";
-
-    private static string BuildDiagnosticInfo()
-    {
-        Version? appVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-
-        return string.Join(Environment.NewLine,
-            $"ClickTo: Slideshow {appVersion?.ToString(3) ?? "unknown"}",
-            $"Windows {Environment.OSVersion.Version}",
-            $"WindowsAppSDK {WindowsAppSdkVersion}");
-    }
-
-    private void OpenLogsFolderButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            Directory.CreateDirectory(AppLog.LogDirectoryPath);
-            Process.Start(new ProcessStartInfo(AppLog.LogDirectoryPath) { UseShellExecute = true });
-        }
-        catch (Exception)
-        {
-            // Best-effort — nothing useful to recover into if Explorer itself won't launch.
-        }
-    }
-
-    private async void ReportProblemButton_Click(object sender, RoutedEventArgs e)
-    {
-        Version? appVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        string subject = Uri.EscapeDataString(
-            string.Format(ResourceLoader.GetString("ReportProblemMailSubject"), appVersion?.ToString(3) ?? "?"));
-
-        await Launcher.LaunchUriAsync(new Uri($"mailto:{SupportEmail}?subject={subject}"));
     }
 
     private void OpenSavedFile_Click(object sender, RoutedEventArgs e)

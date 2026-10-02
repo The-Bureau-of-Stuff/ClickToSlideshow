@@ -1,0 +1,3 @@
+[submodule "external/Bureau.Common"]
+	path = external/Bureau.Common
+	url = https://github.com/The-Bureau-of-Stuff/Bureau.Common.git

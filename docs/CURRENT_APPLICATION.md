@@ -185,6 +185,9 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
 `[ObservableProperty]`, no `RelayCommand`/DI container, matching `Img2PDF.App`'s usage).
 `DocumentFormat.OpenXml` 3.5.1 (PPTX read/write, `.Core` only — pinned to the resolved version;
 3.5.0 wasn't available on nuget.org at the time this was added).
+Bureau.Common (git submodule at `external/Bureau.Common`, from 1.0.1): shared About dialog,
+cross-promo panel, Store rating prompt (offered once, after a clean MP4 or PPTX save),
+title-bar theming, surface palette and `IconButtonStyle`.
 
 ## Known Issues / Constraints
 

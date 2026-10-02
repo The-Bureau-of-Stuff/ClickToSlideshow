@@ -20,7 +20,7 @@
   <Identity
     Name="TheBureauofStuff.ClickToSlideshow"
     Publisher="CN=6ACAA7C7-CCDB-4E63-ABCE-1383DE9B3AE4"
-    Version="1.0.0.0" />
+    Version="1.0.1.0" />
 
   <Properties>
     <!-- Must match a name reserved in Partner Center character-for-character, or
