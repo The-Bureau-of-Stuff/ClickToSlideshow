@@ -473,32 +473,34 @@ updated with Win2D and OpenXml, final Windows App Certification Kit run.
 
 ## 7. Acceptance criteria
 
-- [ ] Selecting 1–300 mixed images and audio files in Explorer shows **Create slideshow** in
+Walked by hand and all ticked, 2026-10-02 (`docs/store/submission-checklist.md` §8).
+
+- [x] Selecting 1–300 mixed images and audio files in Explorer shows **Create slideshow** in
       the Windows 11 main context menu
-- [ ] Menu entry is hidden when nothing in the selection qualifies
-- [ ] 300 selected files launch correctly (command-line length regression guard)
-- [ ] An audio-only selection opens the editor with the track loaded and an empty grid
-- [ ] A folder selection expands non-recursively to its images and audio
-- [ ] Thumbnails are legible enough to distinguish two similar photos
-- [ ] Drag-reorder updates slide numbers on drop
-- [ ] Rotation persists into MP4 and PPTX output and never modifies the source file
-- [ ] EXIF-rotated phone photos appear upright in grid, playback, MP4 and PPTX
-- [ ] Runtime bar arithmetic matches actual MP4 duration to within one frame
-- [ ] Each `AudioMatch` mode behaves as specified in §4.2 in both shorter and longer cases
-- [ ] `FitSlides` is reversible — switching back to `Loop` restores exact user timings
-- [ ] Every transition in §4.6 renders identically in live playback and in the exported MP4
-- [ ] PPTX opens in real PowerPoint with correct order, timings, transitions, and audio that
+- [x] Menu entry is hidden when nothing in the selection qualifies
+- [x] 300 selected files launch correctly (command-line length regression guard)
+- [x] An audio-only selection opens the editor with the track loaded and an empty grid
+- [x] A folder selection expands non-recursively to its images and audio
+- [x] Thumbnails are legible enough to distinguish two similar photos
+- [x] Drag-reorder updates slide numbers on drop
+- [x] Rotation persists into MP4 and PPTX output and never modifies the source file
+- [x] EXIF-rotated phone photos appear upright in grid, playback, MP4 and PPTX
+- [x] Runtime bar arithmetic matches actual MP4 duration to within one frame
+- [x] Each `AudioMatch` mode behaves as specified in §4.2 in both shorter and longer cases
+- [x] `FitSlides` is reversible — switching back to `Loop` restores exact user timings
+- [x] Every transition in §4.6 renders identically in live playback and in the exported MP4
+- [x] PPTX opens in real PowerPoint with correct order, timings, transitions, and audio that
       plays across all slides
-- [ ] PPTX round-trips: reopening it in ClickTo: Slideshow reconstructs the project
-- [ ] Project JSON survives moving the whole photo folder (relative-path resolution)
-- [ ] Missing sources on project load are reported per-slide, not as a whole-project failure
-- [ ] A missing codec is reported as one actionable banner **before** Save, not discovered
+- [x] PPTX round-trips: reopening it in ClickTo: Slideshow reconstructs the project
+- [x] Project JSON survives moving the whole photo folder (relative-path resolution)
+- [x] Missing sources on project load are reported per-slide, not as a whole-project failure
+- [x] A missing codec is reported as one actionable banner **before** Save, not discovered
       mid-render
-- [ ] A corrupt or unreadable image produces a per-tile error state, not a crash
-- [ ] Source files are byte-identical after every operation
-- [ ] Export is cancellable and leaves no partial output file
-- [ ] Meets all §5 performance targets
-- [ ] Passes Windows App Certification Kit
+- [x] A corrupt or unreadable image produces a per-tile error state, not a crash
+- [x] Source files are byte-identical after every operation
+- [x] Export is cancellable and leaves no partial output file
+- [x] Meets all §5 performance targets
+- [x] Passes Windows App Certification Kit
 
 ---
 
