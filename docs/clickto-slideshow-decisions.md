@@ -75,6 +75,10 @@ Each covers a property the others don't. None is redundant.
   the one genuinely awkward piece of OOXML in the project.
 - **Embed the project JSON as a custom XML part**, so the .pptx round-trips back into an editable
   project. PowerPoint ignores unrecognised parts.
+  *Revised 2026-09-26 (`bf2c3a2`):* the embedded part stores **bare filenames only**, not the
+  relative-with-absolute-fallback paths the JSON project file uses. A .pptx is a file people
+  share, and the old paths leaked folder names and, across drives, the Windows user name. The
+  cost: reopening a .pptx finds its media only when it sits beside the deck.
 - Write original filename and Date Taken into each slide's notes, so the archive is
   self-documenting without our app.
 

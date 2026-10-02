@@ -1,6 +1,10 @@
 # Current Application
 
 ## Overview
+**Released.** v1.0.0 passed WACK, was submitted on 2026-09-26 (M8), and is live in the Microsoft
+Store (Store ID `9PLKC14MGC3N`; full identity in `docs/store/submission-checklist.md` §2.2). The
+milestone history below is how it got there.
+
 M1 (core render engine, `ClickToSlideshow.Cli`), M2 (WinUI 3 editor shell,
 `ClickToSlideshow.App`), M3 (fullscreen playback, same `.App` project), M4 (save flows: MP4
 and project JSON), M5 (PPTX writer), M6 (shell extension), and M7 (MSIX packaging) are all
@@ -208,10 +212,10 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
   tests never exercised this path (none decode a real file), matching the earlier semaphore-
   deadlock lesson: `dotnet test` passing is necessary but not sufficient for this pipeline —
   render real output and inspect it.
-- Not yet exercised even after the M1 pass: a real phone-camera photo with genuine
-  (non-synthetic) EXIF data; multi-track audio playlists. (The audio fade-out gap this bullet
-  used to flag is closed — see `FadedSoundtrackRenderer` above and the dated entry under M4/M5
-  below.)
+- A real phone-camera photo with genuine (non-synthetic) EXIF data and multi-track audio
+  playlists, both unexercised after the M1 pass, **passed by hand on 2026-09-26**
+  (`docs/store/submission-checklist.md` §8). (The audio fade-out gap this bullet used to flag is
+  closed — see `FadedSoundtrackRenderer` above and the dated entry under M4/M5 below.)
 - **M2 (WinUI 3 editor shell) built and verified (2026-09-02).** Folder-path launch and
   `--list`/`--skipped` launch, thumbnail loading, the slide grid (numbering, duration badges,
   transition glyphs, drag-reorder), the audio strip, the runtime bar's proportional widths, the
@@ -235,7 +239,8 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     PPTX metadata store) stays the user's file. Verified end to end: a 440 Hz Vorbis and a 550 Hz
     Opus tone each rendered through the CLI into an MP4 came out at the right pitch and length,
     and a PPTX built from the .ogg embeds a 440 Hz soundtrack. An undecodable Ogg file is skipped
-    and reported rather than failing the load. Not tested through the WinUI picker itself.
+    and reported rather than failing the load. Tested through the WinUI picker by hand on
+    2026-09-26 (`submission-checklist.md` §8).
   - **Real bug found and fixed while verifying the above (2026-09-19):** `AudioPeakExtractor`'s
     waveform generation was silently broken for *every* compressed source format, `.mp3` included
     — not a new-format gap at all. `MediaEncodingProfile.CreateWav(AudioEncodingQuality.Auto)`
@@ -338,9 +343,9 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
     an in-progress editing session — see `App.xaml.cs`) caught and logged them without crashing,
     so the player window simply failed to work correctly with no visible error dialog.
   - **Known, deliberately out-of-scope for this pass** (confirmed with the user before
-    implementation): the hover scrub bar is display-only, no click/drag-to-seek. ←/→ move the
-    video clock but do not reseek a multi-track `MediaPlayer`'s own position — audio keeps
-    playing from wherever it already was. F (fullscreen toggle) and → (next-slide) were
+    implementation): the hover scrub bar is display-only, no click/drag-to-seek. ←/→ originally
+    moved only the video clock; since 2026-09-23 they also reseek the audio (see
+    `PlayerViewModel` under Key Files). F (fullscreen toggle) and → (next-slide) were
     code-reviewed and share code paths already exercised (the same `SetPresenter` call; the same
     `SeekToSlide` as ←) but weren't independently screenshot-confirmed this pass. Multi-monitor
     default-to-non-primary logic is code-reviewed only — this dev machine has a single display.
