@@ -33,8 +33,7 @@ public static class Mp4VideoRenderer
             throw new InvalidOperationException("Cannot render a slideshow with no slides.");
         }
 
-        VideoEncodingQuality quality = ResolutionQuality.Resolve(project.Resolution);
-        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(quality);
+        MediaEncodingProfile profile = await Mp4Profiles.ForProjectAsync(project);
         profile.Audio = null;
 
         // Deriving the render target size from the profile — rather than computing it

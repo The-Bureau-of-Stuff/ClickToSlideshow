@@ -60,7 +60,7 @@ if (listPath is null || outputPath is null)
     Console.Error.WriteLine("Usage: ClickToSlideshow.Cli --list <path> --output <output.mp4> [--audio <path>]");
     Console.Error.WriteLine("                            [--slide-ms <int>] [--transition-ms <int>]");
     Console.Error.WriteLine("                            [--transition cut|crossfade|fade-black|push-left|push-right|push-up|push-down]");
-    Console.Error.WriteLine("                            [--resolution 1080p|2160p] [--fit fit|fill]");
+    Console.Error.WriteLine("                            [--resolution 1080p|2160p|original] [--fit fit|fill]");
     Console.Error.WriteLine();
     Console.Error.WriteLine("The list file is UTF-8, one absolute image path per line (same shape the");
     Console.Error.WriteLine("shell extension's temp-file handshake will use in a later milestone).");
@@ -161,6 +161,7 @@ static Resolution ParseResolution(string value) => value switch
 {
     "1080p" => Resolution.HD1080p,
     "2160p" => Resolution.UHD2160p,
+    "original" => Resolution.Original,
     _ => throw new ArgumentException($"Unknown --resolution value '{value}'."),
 };
 

@@ -204,6 +204,33 @@ public class PptxSlideshowWriterTests : IDisposable
         Assert.InRange(track.OriginalDuration.TotalMilliseconds, 7300, 7800);
     }
 
+    [Fact]
+    public async Task WriteAsync_OriginalResolution_SizesSlidesToTheLargestPhoto()
+    {
+        // Original used to throw NotSupportedException before anything was written. The size rule
+        // itself (rotation, limits) is covered by OriginalFrameSizeTests; this checks it reaches
+        // the deck.
+        string small = await WriteTestJpegAsync("small.jpg", 300, 400);
+        string large = await WriteTestJpegAsync("large.jpg", 640, 480);
+        var project = new SlideshowProject
+        {
+            Slides =
+            {
+                new Slide { SourcePath = small, RotationDegrees = 90 },
+                new Slide { SourcePath = large },
+            },
+            Resolution = Resolution.Original,
+        };
+
+        await PptxSlideshowWriter.WriteAsync(project, PptxPath);
+
+        using PresentationDocument document = PresentationDocument.Open(PptxPath, isEditable: false);
+        P.SlideSize slideSize = document.PresentationPart!.Presentation!.SlideSize!;
+        const double emuPerPixel = 914400.0 / 96.0;
+        Assert.Equal((long)Math.Round(640 * emuPerPixel), slideSize.Cx!.Value);
+        Assert.Equal((long)Math.Round(480 * emuPerPixel), slideSize.Cy!.Value);
+    }
+
     private async Task<SlideshowProject> BuildProjectAsync(bool withAudio)
     {
         string firstImagePath = await WriteTestJpegAsync("first.jpg", 200, 100);

@@ -55,6 +55,11 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   is the long silent stretch it exists to cover.
 - `src/ClickToSlideshow.Core/Video/Mp4VideoRenderer.cs` — Win2D → `MediaStreamSource` →
   `MediaTranscoder`, the M0-proven pipeline promoted to production code.
+- `src/ClickToSlideshow.Core/Video/Mp4Profiles.cs` / `OriginalFrameSize.cs` (1.0.2) — the one
+  place the output size is chosen, for the video pass and the PPTX slide size (the audio mux pass
+  copies the video pass's size). Original resolution threw until 1.0.2; its rule (largest slide by
+  area after rotation, capped at H.264 level 5.2) and the encoder limits behind it are in the
+  decisions doc, "Original resolution".
 - `src/ClickToSlideshow.Core/Audio/MediaCompositionAudioMuxer.cs` — second-pass audio mux
   (Loop/Trim/FitSlides per spec §4.2); attaches one already-faded soundtrack track produced by
   `FadedSoundtrackRenderer` rather than fading itself (see that class's own doc comment for why: a

@@ -42,7 +42,10 @@ public sealed class MediaCompositionAudioMuxer : IAudioMuxer
         var composition = new MediaComposition();
         composition.Clips.Add(videoClip);
 
-        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(ResolutionQuality.Resolve(project.Resolution));
+        // Sized from the video pass's own output rather than worked out again from the project,
+        // so the two passes can't disagree (for Original, a source photo could change in between).
+        VideoEncodingProperties videoProperties = videoClip.GetVideoEncodingProperties();
+        MediaEncodingProfile profile = Mp4Profiles.ForFrameSize(videoProperties.Width, videoProperties.Height);
 
         await FadedSoundtrackRenderer.RenderWithFadedAudioAsync(
             project, composition, outputPath, profile, progress, cancellationToken);

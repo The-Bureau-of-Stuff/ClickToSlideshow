@@ -164,7 +164,10 @@ SlideshowProject
   DefaultSlideMs       int      (default 4000)
   TransitionKind       enum     (default Crossfade)
   TransitionMs         int      (default 1000)
-  Resolution           enum     (Original | UHD2160p | HD1080p; default HD1080p)
+  Resolution           enum     (Original | UHD2160p | HD1080p; default HD1080p. Original = the
+                                 largest slide by area after rotation, capped at H.264 level 5.2
+                                 (36,864 macroblocks, 4096 a side, 128 minimum), even sizes —
+                                 see decisions.md, "Original resolution")
   FitMode              enum     (Fit | Fill; default Fit)
   BackgroundColor      colour   (default black)
   AudioMatch           enum     (Loop | Trim | FitSlides; default Loop)

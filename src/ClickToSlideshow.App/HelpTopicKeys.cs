@@ -8,6 +8,18 @@ public static class HelpTopicKeys
     public static readonly IReadOnlyList<string> InOrder =
     [
         "HelpGettingStarted",
+        "HelpSupportedFiles",
+        "HelpSkippedFiles",
+        "HelpArrangingSlides",
+        "HelpDurations",
+        "HelpTransitions",
+        "HelpMusic",
+        "HelpRuntimeBar",
+        "HelpOptions",
+        "HelpPlaying",
+        "HelpSaving",
+        "HelpReopening",
         "HelpKeyboardShortcuts",
+        "HelpPrivacy",
     ];
 }

@@ -1,5 +1,19 @@
 # ClickTo: Slideshow — Release notes
 
+## 1.0.2 — unreleased
+
+### Fixes
+
+- **Original resolution now works.** Saving a video or PowerPoint with Resolution set to
+  Original used to fail with an error. It now uses the size of your largest photo (up to what
+  video players accept), and every photo fits or fills that frame.
+
+### Corrections
+
+- **Fullscreen on a second monitor.** The 1.0.0 notes said you could play fullscreen on
+  whichever monitor you choose. You can't choose: with more than one screen, the show plays on
+  one that isn't your main screen, so the editor stays where it is.
+
 ## 1.0.1 — unreleased
 
 ### Improvements

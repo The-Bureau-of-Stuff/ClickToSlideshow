@@ -45,7 +45,7 @@ public static class PptxSlideshowWriter
 
         SlideshowProject renderProject = SlideshowRenderer.EffectiveProject(project);
 
-        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(ResolutionQuality.Resolve(renderProject.Resolution));
+        MediaEncodingProfile profile = await Mp4Profiles.ForProjectAsync(renderProject);
         long slideWidthEmu = (long)Math.Round(profile.Video.Width * EmuPerPixel);
         long slideHeightEmu = (long)Math.Round(profile.Video.Height * EmuPerPixel);
 

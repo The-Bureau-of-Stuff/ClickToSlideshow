@@ -265,6 +265,28 @@ Now specified in `spec.md` rather than open:
   FitSlides scales durations for display only so switching back restores exact user timings (§4.2).
 - **Defaults** — 4000 ms slide, 1000 ms transition, Crossfade, 1080p, Fit, black background (§4.2).
 - **Push stays in the set** — four transitions, all with exact OOXML equivalents (§4.6).
+- **Original resolution (2026-10-31, fixed in 1.0.2)** — 1.0.0 offered Original in Options, but
+  saving with it threw `NotSupportedException`. Gavin chose to fix it rather than remove it. The
+  output frame is the largest slide by pixel area, measured after its rotation (EXIF plus the
+  user's), and every slide fits or fills that frame as for any other resolution. The size is
+  floored to even numbers and kept to what the H.264 encoder takes, which was probed on the dev
+  machine with synthetic photos, video-only and with audio:
+  - The Media Foundation H.264 encoder page states no size limit; it defers to the H.264 levels,
+    and its highest is 5.2. Level 5.1/5.2 allows 36,864 macroblocks a frame (4096×2304 at 16:9),
+    and that is the cap: a larger frame is scaled down, keeping its shape, until it fits.
+  - The hardware encoder refused any side over 4096 (4608×2592 failed) and frames of 64×48 or
+    less, but took 4096×4096 and 80×60. The software encoder (tried with hardware acceleration
+    off) took all of these. `MediaTranscoder` doesn't fall back to software when the hardware
+    encoder refuses a size, so the cap is the stricter, standard one, plus at most 4096 a side,
+    plus at least 128 a side (a smaller photo gets bands).
+  - Bitrate: Windows' preset for the nearest standard size (1080p up to its area, 2160p above),
+    scaled by pixel area, so 1080p and 2160p themselves are unchanged. A 2304×4096 portrait came
+    out at about 36 Mbit/s rather than the ~21 the rule sets; the encoder or muxer raised it, and
+    it was left alone.
+  - PowerPoint takes its slide size from the same frame. With no readable slide the frame falls
+    back to 1080p, and the render then reports the unreadable photo as before.
+  The rule is `Core/Video/OriginalFrameSize.cs`; `Mp4Profiles` applies it for the video pass and
+  the PPTX writer, and the audio mux pass takes its size from the video pass's own output.
 
 ## Next step
 
