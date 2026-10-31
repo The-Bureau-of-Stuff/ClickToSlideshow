@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Bureau.Common;
+using Bureau.Common.Help;
 using ClickToSlideshow.App.Diagnostics;
 using ClickToSlideshow.App.State;
 using ClickToSlideshow.App.ViewModels;
@@ -102,6 +103,10 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId).SetIcon("Assets\\ClickToSlideshow.ico");
 
         TitleBarTheme.Follow(this, RootGrid);
+
+        // Editor only: PlayerWindow gets no F1, so a playing show is never interrupted (decided
+        // 2026-10-28).
+        HelpKey.Attach(RootGrid, ShowHelp);
 
         AppSettingsData settings = AppSettings.Load();
         ZoomSlider.Value = settings.ZoomValue;
@@ -303,15 +308,14 @@ public sealed partial class MainWindow : Window
     }
 
     // Only after a finished video or PowerPoint, not a project-file save, which is a checkpoint
-    // mid-work. And only when nothing went wrong this session: a photo that failed to decode (a
-    // missing codec included), a file skipped at load (undecodable audio among them) or an earlier
-    // failed load or save means the app let the user down, and the Store prompt must never reach
-    // them then (Bureau.Common RatingPrompt). ErrorMessage is only cleared when a new load starts,
-    // so checking it after the save still sees a failure from earlier in the session. Called after
-    // the save's finally, so the progress row is already gone.
+    // mid-work. And only when nothing went wrong this session (MainViewModel.HadProblemThisSession):
+    // a photo that failed to decode (a missing codec included), unreadable or missing audio, or an
+    // earlier failed load or save means the app let the user down, and the Store prompt must never
+    // reach them then (Bureau.Common RatingPrompt). A skipped unsupported file doesn't count.
+    // Called after the save's finally, so the progress row is already gone.
     private async Task OfferRatingIfSessionCleanAsync()
     {
-        if (ViewModel.ErrorMessage is null && !ViewModel.HasSkippedFiles && !ViewModel.Slides.Any(s => s.HasError))
+        if (!ViewModel.HadProblemThisSession)
         {
             await RatingPrompt.RequestOnceAsync(this);
         }
@@ -371,6 +375,13 @@ public sealed partial class MainWindow : Window
     }
 
     private void CancelSaveButton_Click(object sender, RoutedEventArgs e) => _saveCts?.Cancel();
+
+    private void HelpButton_Click(object sender, RoutedEventArgs e) => ShowHelp();
+
+    private void ShowHelp() => HelpWindow.Show(
+        this,
+        ResourceLoader.GetString("WindowTitle"),
+        HelpTopics.Load(ResourceLoader.GetString, HelpTopicKeys.InOrder));
 
     private async void AboutButton_Click(object sender, RoutedEventArgs e)
     {

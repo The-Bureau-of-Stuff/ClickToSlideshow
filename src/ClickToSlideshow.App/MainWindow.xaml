@@ -4,7 +4,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:ClickToSlideshow.App.ViewModels"
     xmlns:converters="using:ClickToSlideshow.App.Converters"
-    xmlns:about="using:Bureau.Common.About">
+    xmlns:about="using:Bureau.Common.About"
+    xmlns:help="using:Bureau.Common.Help">
 
     <Grid x:Name="RootGrid" Background="{ThemeResource AppCanvasBackgroundBrush}">
         <Grid.Resources>
@@ -98,6 +99,7 @@
                             </MenuFlyout>
                         </SplitButton.Flyout>
                     </SplitButton>
+                    <help:HelpButton Click="HelpButton_Click"/>
                     <Button
                         x:Uid="AboutButton"
                         Style="{StaticResource IconButtonStyle}"

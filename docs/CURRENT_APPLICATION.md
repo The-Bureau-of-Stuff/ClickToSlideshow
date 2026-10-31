@@ -187,7 +187,8 @@ see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObj
 3.5.0 wasn't available on nuget.org at the time this was added).
 Bureau.Common (git submodule at `external/Bureau.Common`, from 1.0.1): shared About dialog,
 cross-promo panel, Store rating prompt (offered once, after a clean MP4 or PPTX save),
-title-bar theming, surface palette and `IconButtonStyle`.
+title-bar theming, surface palette and `IconButtonStyle`. From 1.0.2 also the Help window, its
+? button and F1 (editor only; topics are this app's resw strings, listed in `HelpTopicKeys`).
 
 ## Known Issues / Constraints
 

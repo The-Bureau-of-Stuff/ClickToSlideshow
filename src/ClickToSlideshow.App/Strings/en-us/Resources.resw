@@ -92,6 +92,44 @@
   <data name="AboutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>About ClickTo: Slideshow</value></data>
   <data name="AboutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>About ClickTo: Slideshow</value></data>
 
+  <!-- Help topics, listed in HelpTopicKeys.InOrder. Each needs a Title and a Body; a topic with
+       either missing is left out of the Help window. Blank lines in a body separate paragraphs;
+       "keys | action" lines make a shortcut table (Bureau.Common app-conventions.md → Help). -->
+  <data name="HelpGettingStartedTitle" xml:space="preserve"><value>Getting started from File Explorer</value></data>
+  <data name="HelpGettingStartedBody" xml:space="preserve"><value>1. In File Explorer, select the photos you want in the show.
+2. If you want music, select one or more audio files too, in the same selection.
+3. Right-click the selection and choose Create slideshow.
+
+A window opens showing every photo as a thumbnail, with any music in the audio strip below. From there you can drag the photos into order, set how long each one stays on screen, press Play to watch it fullscreen, or save it.
+
+You can also right-click a folder and choose Create slideshow. That adds the photos and music directly inside the folder, but not those in folders within it.
+
+Your files stay where they are. ClickTo: Slideshow only reads them; it never moves, changes or deletes them.</value></data>
+  <data name="HelpKeyboardShortcutsTitle" xml:space="preserve"><value>Keyboard shortcuts</value></data>
+  <data name="HelpKeyboardShortcutsBody" xml:space="preserve"><value>In the editor
+F1 | Open Help
+
+With a slide selected in the grid
+Ctrl+A | Select all slides
+Ctrl+← / Ctrl+→ | Move the selected slides earlier or later
+R | Rotate clockwise
+Shift+R | Rotate anticlockwise
+Delete | Remove the selected slides
+Ctrl+Z | Undo
+
+In the slide preview (double-click a slide to open it)
+← / → | Previous or next slide
+Esc | Close the preview
+
+While playing fullscreen
+Space | Pause or resume
+← / → | Previous or next slide
+F | Leave or return to full screen
+Esc | Stop and return to the editor
+
+In this Help window
+Esc | Close Help</value></data>
+
   <!-- Empty state -->
   <data name="EmptyStateText.Text" xml:space="preserve"><value>Choose a folder of photos to get started</value></data>
   <data name="ChooseFolderButton.Content" xml:space="preserve"><value>Choose folder&#8230;</value></data>

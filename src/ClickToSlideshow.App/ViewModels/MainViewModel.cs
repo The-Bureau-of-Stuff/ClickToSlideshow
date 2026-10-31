@@ -99,6 +99,20 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string? _skippedFilesMessage;
 
+    // Holds back the Store rating prompt (app-conventions.md → Rating prompt, Gavin 2026-10-31):
+    // set by any error, or a file of a supported type that couldn't be read, and never cleared, so
+    // a later clean load doesn't hide it. A skipped unsupported file doesn't set it: turning away a
+    // file the app never claimed to take isn't the app failing.
+    public bool HadProblemThisSession { get; private set; }
+
+    partial void OnErrorMessageChanged(string? value)
+    {
+        if (value is not null)
+        {
+            HadProblemThisSession = true;
+        }
+    }
+
     // Grid empty state — Slides only, deliberately not ANDed with AudioTracks: "an audio-only
     // selection opens the editor with the track loaded and an empty grid" is a real acceptance
     // criterion, so an audio-only load must still show the grid's empty state.
@@ -311,6 +325,11 @@ public partial class MainViewModel : ObservableObject
             }
 
             SetSkippedFiles(missingAudioNames, "MissingAudioTracksFormat");
+            if (missingAudioNames.Count > 0)
+            {
+                HadProblemThisSession = true;
+            }
+
             ReportUndecodableAudio(undecodableAudioNames);
 
             _suppressCollectionTracking = true;
@@ -497,6 +516,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        HadProblemThisSession = true;
         string message = string.Format(
             ResourceLoader.GetString("UndecodableAudioFormat"), names.Count, string.Join(", ", names));
         ShowSkippedFilesMessage(HasSkippedFiles ? $"{SkippedFilesMessage}\n{message}" : message);
@@ -1171,6 +1191,7 @@ public partial class MainViewModel : ObservableObject
                 catch (Exception)
                 {
                     item.HasError = true;
+                    HadProblemThisSession = true;
                     item.IsLoading = false;
                 }
             });
@@ -1185,6 +1206,7 @@ public partial class MainViewModel : ObservableObject
             _dispatcherQueue.TryEnqueue(() =>
             {
                 item.HasError = true;
+                HadProblemThisSession = true;
                 item.ErrorDetail = detail;
                 item.ErrorStoreLinkUri = storeLinkUri;
                 item.IsLoading = false;
