@@ -4,6 +4,11 @@
 
 ### Improvements
 
+- **Help.** A new **?** button beside About, or the F1 key, opens Help in its own window:
+  getting started from File Explorer, supported files and why some are skipped, arranging
+  slides, durations and transitions, music and the runtime bar, options, playing fullscreen,
+  saving and reopening a project, keyboard shortcuts, and privacy. It is built into the app and
+  works offline.
 - **Drag photos and music in.** Drag files or folders from File Explorer onto the window to add
   them at the end of the show. A folder adds the photos and music directly inside it, the same
   as right-clicking it.
