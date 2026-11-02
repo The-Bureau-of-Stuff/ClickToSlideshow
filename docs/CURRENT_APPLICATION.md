@@ -127,6 +127,20 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   per-tile error state for a missing image source, so "report missing sources per-slide" (spec
   §4.8) needed no new UI. Dispatches to `PptxProjectReader` or `SlideshowProjectFile.Load` by
   extension; `RenderPptxAsync` (M5) is the Save-menu counterpart to `RenderVideoAsync`.
+  From 1.0.2 it reports to the shared message bar through `MessageShown`/`MessageClosed`
+  (rows keyed by `MessageKeys`; `ShowError` also holds back the rating prompt), and the + buttons
+  and an outside drop share one `AppendAsync` (one undo step, appended after what is loaded).
+- `src/ClickToSlideshow.App/ViewModels/SupportedFiles.cs` (1.0.2) — the photo and music extension
+  lists, moved out of `MainViewModel` so `ExpandedSelection` doesn't depend on the view model.
+  Its static `ResourceLoader` is unreliable in the test host: its construction failed on first
+  touch from one test class while others built a `MainViewModel` fine, and `GetString` always
+  fails there. `SupportedFilesTests` keeps it equal to the shell extension's
+  `SupportedExtensions.h`.
+- `src/ClickToSlideshow.App/ViewModels/ExpandedSelection.cs` (1.0.2) — what a drop from File
+  Explorer comes to: the shell extension's folder expansion rules (`Invoke`/`ExpandFolder`)
+  ported to C#, so a drop and the right-click menu add the same things.
+- `src/ClickToSlideshow.App/ViewModels/SkippedFilesText.cs` (1.0.2) — the family's skipped-row
+  wording, a resw string for one file and another for many.
 - `src/ClickToSlideshow.App/State/SaveFileNaming.cs` (M4) — default output filename
   (`Slideshow_yyyy-MM-dd{extension}`) and `" (2)"`/`" (3)"` collision resolution, ported from
   `Img2PDF.App`'s file of the same name (its own doc comment explains why a date stamp beats a
@@ -137,7 +151,11 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   "Set transition into this slide" menu (`TileTransition_Click`) that sets or clears the
   override; the tile's filename shows the full name in a tooltip when trimmed.
 - `src/ClickToSlideshow.App/MainWindow.xaml(.cs)` — the single editor window: toolbar, options
-  expander, slide `GridView`, audio strip, runtime bar, preview overlay.
+  expander, slide `GridView`, audio strip, runtime bar, preview overlay. From 1.0.2 the content
+  row (`ContentGrid`) takes files and folders dropped from File Explorer (handlers attached with
+  `handledEventsToo`, acting only on drags that carry storage items, so the lists' own reorder
+  is untouched), and the shared `MessageBar` floats with the save progress row at its bottom.
+  Video and PowerPoint saves share `SaveWithProgressAsync`.
 - `src/ClickToSlideshow.App/App.xaml.cs` — unpackaged launch: `--list`/`--skipped` (the M6
   shell-extension contract, now real) or a positional folder path (the pre-M6 dev-launch path,
   still used directly by `dotnet run`).
@@ -164,7 +182,7 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   ported ~95% from `Img2PDF.ShellExtension` per the decisions doc's reuse table): fixed title
   "Create slideshow" for any selection count (spec §4.1, no per-count variant), `GetState`
   gated on `SupportedExtensions.h`'s combined image+audio table (kept in lockstep with
-  `MainViewModel.SupportedImageExtensions`/`SupportedAudioExtensions` — the extension never
+  `SupportedFiles.ImageExtensions`/`AudioExtensions` — the extension never
   classifies image-vs-audio itself, only visibility; the App owns classification, per spec
   §4.1's own reasoning against duplicating the audio table into C++), non-recursive folder
   expansion, and the same `%LOCALAPPDATA%\Temp\ClickToSlideshow\{guid}.list`/`.skipped`
@@ -306,6 +324,11 @@ title-bar theming, surface palette and `IconButtonStyle`. From 1.0.2 also the He
     not a real gap: WinUI3's DirectManipulation-driven drag gesture recognizer is a known hard
     case for synthetic input in this environment (same class of issue as the already-documented
     Explorer context-menu automation limitation, M6 above), and a real mouse exercises it fine.
+    **Update 2026-11-02:** injected *touch* input does drive it. `InjectTouchInput` (one contact,
+    held still for about a second, then moved to the target tile and lifted) reordered the grid
+    and renumbered the tiles. A drop from outside is driven by a small WinForms window calling
+    `DoDragDrop` with a `FileDrop` `DataObject` while another thread moves the cursor and releases
+    the button; the drop target sees what File Explorer would give it.
     The underlying mechanism — `OnSlidesCollectionChanged` treating a
     `NotifyCollectionChangedAction.Move` from the bound `ObservableCollection` as one undo step
     and renumbering — is the same `Slides.Move` + undo + renumber path the keyboard-reorder fix

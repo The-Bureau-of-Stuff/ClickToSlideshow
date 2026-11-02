@@ -36,7 +36,14 @@ public static class PptxSlideshowWriter
     // values, matching SlideshowProjectFile.Save's contract for JSON. renderProject is the only
     // thing the slide/timing/audio construction below reads, since PPTX is a rendering consumer
     // like the MP4 exporter — its FitSlides-scaled durations are what should actually play back.
-    public static async Task WriteAsync(SlideshowProject project, string outputPath, CancellationToken cancellationToken = default)
+    //
+    // Progress runs in the opposite order to the MP4's: the soundtrack (Audio) first, because
+    // slide 1 carries it, then one Frames step per slide.
+    public static async Task WriteAsync(
+        SlideshowProject project,
+        string outputPath,
+        IProgress<RenderProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (project.Slides.Count == 0)
         {
@@ -65,9 +72,15 @@ public static class PptxSlideshowWriter
             SlideLayoutPart layoutPart = CreateMasterLayoutAndTheme(presentationPart);
             NotesMasterPart notesMasterPart = CreateNotesMaster(presentationPart);
 
-            MediaDataPart? backgroundAudioPart = renderProject.AudioTracks.Count == 0
-                ? null
-                : await CreateBackgroundAudioMediaPartAsync(document, renderProject, cancellationToken);
+            MediaDataPart? backgroundAudioPart = null;
+            if (renderProject.AudioTracks.Count > 0)
+            {
+                // Reported here, directly, so the save row names this phase from the start: the
+                // renderer's own reports come later and through a posted Progress<double>.
+                progress?.Report(new RenderProgress(RenderPhase.Audio, 0));
+                backgroundAudioPart = await CreateBackgroundAudioMediaPartAsync(
+                    document, renderProject, SlideshowRenderer.ForPhase(progress, RenderPhase.Audio), cancellationToken);
+            }
 
             presentationPart.Presentation.SlideIdList = new P.SlideIdList();
             presentationPart.Presentation.SlideMasterIdList = new P.SlideMasterIdList(
@@ -89,6 +102,8 @@ public static class PptxSlideshowWriter
                     Id = nextSlideId++,
                     RelationshipId = presentationPart.GetIdOfPart(slidePart),
                 });
+
+                progress?.Report(new RenderProgress(RenderPhase.Frames, (i + 1) / (double)renderProject.Slides.Count));
             }
 
             EmbedProjectJson(presentationPart, project);
@@ -422,12 +437,12 @@ public static class PptxSlideshowWriter
     /// themselves: a recipient without a decoder for the original format would get silence.
     /// </summary>
     private static async Task<MediaDataPart> CreateBackgroundAudioMediaPartAsync(
-        PresentationDocument document, SlideshowProject project, CancellationToken cancellationToken)
+        PresentationDocument document, SlideshowProject project, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         string soundtrackPath = AppTempFolder.NewFilePath(".mp3");
         try
         {
-            await SoundtrackRenderer.RenderMp3Async(project, soundtrackPath, cancellationToken);
+            await SoundtrackRenderer.RenderMp3Async(project, soundtrackPath, progress, cancellationToken);
 
             // The SDK's own Mp3 member labels the part "audio/mp3"; PowerPoint itself writes the
             // registered "audio/mpeg".

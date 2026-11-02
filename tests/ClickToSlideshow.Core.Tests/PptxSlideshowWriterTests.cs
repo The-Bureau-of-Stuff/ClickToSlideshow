@@ -231,6 +231,68 @@ public class PptxSlideshowWriterTests : IDisposable
         Assert.Equal((long)Math.Round(480 * emuPerPixel), slideSize.Cy!.Value);
     }
 
+    // The save progress row shows these; a slide step that never reached 1 would leave the bar
+    // short of full when the Saved message appears.
+    [Fact]
+    public async Task WriteAsync_ReportsOneSlideStepPerSlide_EndingAtOne()
+    {
+        SlideshowProject project = await BuildProjectAsync(withAudio: false);
+        var progress = new RecordingProgress();
+
+        await PptxSlideshowWriter.WriteAsync(project, PptxPath, progress);
+
+        Assert.Equal(
+            [new RenderProgress(RenderPhase.Frames, 0.5), new RenderProgress(RenderPhase.Frames, 1.0)],
+            progress.Reports);
+    }
+
+    // With music the soundtrack is rendered first, so the row must open on "Adding music" and
+    // the soundtrack renderer's own reports must reach it, not just the slide steps.
+    [Fact]
+    public async Task WriteAsync_WithAudio_ReportsTheSoundtrackPhaseFirst_ThenTheSlides()
+    {
+        SlideshowProject project = await BuildProjectAsync(withAudio: true);
+        var progress = new RecordingProgress();
+
+        await PptxSlideshowWriter.WriteAsync(project, PptxPath, progress);
+
+        // The renderer's reports are posted through a Progress<double>, so give them time to land.
+        for (int waited = 0; waited < 5000 && !progress.Reports.Any(r => r.Phase == RenderPhase.Audio && r.Fraction > 0); waited += 50)
+        {
+            await Task.Delay(50);
+        }
+
+        Assert.Equal(new RenderProgress(RenderPhase.Audio, 0), progress.Reports[0]);
+        Assert.Contains(progress.Reports, r => r.Phase == RenderPhase.Audio && r.Fraction > 0);
+        Assert.Equal(new RenderProgress(RenderPhase.Frames, 1.0), progress.Reports.Last(r => r.Phase == RenderPhase.Frames));
+    }
+
+    // Cancel on the save progress row promises no half-made file is left behind.
+    [Fact]
+    public async Task WriteAsync_Cancelled_LeavesNoFile()
+    {
+        SlideshowProject project = await BuildProjectAsync(withAudio: false);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => PptxSlideshowWriter.WriteAsync(project, PptxPath, progress: null, cancellation.Token));
+
+        Assert.False(File.Exists(PptxPath));
+    }
+
+    // Progress<T> posts each report to a synchronisation context, so its order and timing in a
+    // test would be uncertain; this records them as they're made. A queue, because the writer's
+    // inner Progress<double> can deliver from another thread while the test reads.
+    private sealed class RecordingProgress : IProgress<RenderProgress>
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<RenderProgress> _reports = new();
+
+        public RenderProgress[] Reports => _reports.ToArray();
+
+        public void Report(RenderProgress value) => _reports.Enqueue(value);
+    }
+
     private async Task<SlideshowProject> BuildProjectAsync(bool withAudio)
     {
         string firstImagePath = await WriteTestJpegAsync("first.jpg", 200, 100);

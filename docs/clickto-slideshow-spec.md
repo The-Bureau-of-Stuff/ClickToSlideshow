@@ -231,10 +231,24 @@ resolution, fit mode (fit/fill), background colour. Collapsed by default.
 
 **Primary actions.** `Play` and a split-button `Save` → *Video (MP4)* / *PowerPoint (PPTX)* /
 *Project (JSON)*. Progress bar and cancel during any save, reusing ClickTo: PDF's existing
-save-progress UI.
+save-progress UI. The PPTX save shares the MP4's progress row and Cancel (from 1.0.2): the
+soundtrack first ("Adding music"), then one step per slide ("Rendering slides").
 
-**Skipped-file reporting and per-tile error states** carry over from ClickTo: PDF unchanged,
-including the codec-missing message path (§4.4).
+**Adding files.** The small + on the SLIDES and AUDIO headers (not the family's round add
+button), and, from 1.0.2, files and folders dragged in from File Explorer anywhere over the
+slides and audio. A drop follows the right-click menu's rules exactly: a folder gives the
+supported files directly inside it, its other files are reported as skipped, subfolders are
+ignored, and a folder with nothing usable is skipped by its own name. Dropped photos go in
+natural name order after what is loaded; one drop is one undo step. Repeats are allowed (the
+family's one exception to skipping duplicates).
+
+**Messages.** From 1.0.2, every message goes through Bureau.Common's shared message bar,
+floating over the bottom of the content row so it never covers the runtime footer: saved (with
+Open and Show in folder), skipped files, music that couldn't be found or read, and errors. One
+row per kind; each load or add closes the rows the previous one left. Skipped wording follows
+the family rule ("Skipped notes.txt", "2 files skipped: a.txt, b.png", never "(s)").
+**Per-tile error states** carry over from ClickTo: PDF, including the codec-missing message
+path (§4.4); the codec messages tell the user to remove the slide and add the photo again.
 
 ### 4.4 Input formats
 

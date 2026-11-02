@@ -65,7 +65,7 @@ public static class SlideshowRenderer
         }
     }
 
-    private static IProgress<double>? ForPhase(IProgress<RenderProgress>? progress, RenderPhase phase) =>
+    internal static IProgress<double>? ForPhase(IProgress<RenderProgress>? progress, RenderPhase phase) =>
         progress is null ? null : new Progress<double>(fraction => progress.Report(new RenderProgress(phase, fraction)));
 
     /// <summary>

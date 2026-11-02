@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Runtime.InteropServices.WindowsRuntime;
+using Bureau.Common.Messages;
 using ClickToSlideshow.App.Diagnostics;
 using ClickToSlideshow.App.State;
 using ClickToSlideshow.Core;
@@ -21,31 +22,9 @@ namespace ClickToSlideshow.App.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
-    // §4.4's in-box + free-Store-codec-pack + HEIF tiers, plus camera RAW. Spec §5 predicted RAW
-    // would break the thumbnail budget for lack of a usable embedded thumbnail; measured against
-    // Canon/Nikon/Sony files, the embedded preview loads in ~15-40 ms, so it shares the JPEG
-    // concurrency limit. .gif is deliberately excluded per spec §4.4 (silently
-    // taking frame 0 is worse than not offering it). HEIC/WEBP/AVIF/RAW are included even though
-    // their codecs may not be installed — DescribeLoadError below turns that into an actionable
-    // per-tile message rather than a load failure, so there's no reason to pre-filter based on
-    // what happens to be installed on the current machine.
-    internal static readonly string[] SupportedImageExtensions =
-        [".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".tif", ".tiff", ".jxr", ".wdp", ".webp", ".avif", ".heic", ".heif",
-            .. RawImageExtensions.All];
-
-    // §4.4 lists .m4a/.aac/.wma as needing a MediaTranscoder transcode-on-import pass before
-    // BackgroundAudioTrack (the muxer's API) would accept them — verified against real files that
-    // this isn't true: BackgroundAudioTrack.CreateFromFileAsync already accepts all three directly
-    // via Media Foundation's in-box AAC/WMA decoders, no pre-transcode needed. .ogg/.opus genuinely
-    // need it: no Media Foundation decoder exists for them (BackgroundAudioTrack fails with
-    // MF_E_UNSUPPORTED_BYTESTREAM_TYPE, even with Microsoft's Web Media Extensions installed), so
-    // OggAudioTranscoder decodes them in managed code and AudioTrack.PlayablePath points at the result.
-    internal static readonly string[] SupportedAudioExtensions =
-        [".mp3", ".wav", ".flac", ".m4a", ".aac", ".wma", ".ogg", ".opus"];
-
     private const int MaxConcurrentThumbnailLoads = 4;
 
-    // WIC's "no codec registered for this container" HRESULT — see SupportedImageExtensions.
+    // WIC's "no codec registered for this container" HRESULT — see SupportedFiles.ImageExtensions.
     private const int WinCodecErrComponentNotFound = unchecked((int)0x88982F50);
 
     private static readonly ResourceLoader ResourceLoader = new();
@@ -85,31 +64,48 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLoading;
 
-    [ObservableProperty]
-    private string? _errorMessage;
+    // The message bar is a control in MainWindow, so the view model says what it should show
+    // through these rather than holding the bar itself.
+    public event Action<Message>? MessageShown;
 
-    // Files the (future) shell extension's selection included but excluded as unsupported —
-    // surfaced here rather than silently dropped. Only populated via the --list launch path;
-    // a plain folder load filters silently, same asymmetry as Img2PDF's LoadFolderAsync/
-    // LoadFilesAsync (a whole-folder scan naturally contains irrelevant files; an explicit
-    // selection the user made is worth reporting skips for).
-    [ObservableProperty]
-    private bool _hasSkippedFiles;
-
-    [ObservableProperty]
-    private string? _skippedFilesMessage;
+    public event Action<string>? MessageClosed;
 
     // Holds back the Store rating prompt (app-conventions.md → Rating prompt, Gavin 2026-10-31):
     // set by any error, or a file of a supported type that couldn't be read, and never cleared, so
-    // a later clean load doesn't hide it. A skipped unsupported file doesn't set it: turning away a
-    // file the app never claimed to take isn't the app failing.
+    // a later clean load or a closed message doesn't hide it. A skipped unsupported file doesn't
+    // set it: turning away a file the app never claimed to take isn't the app failing.
     public bool HadProblemThisSession { get; private set; }
 
-    partial void OnErrorMessageChanged(string? value)
+    public void ShowError(string text)
     {
-        if (value is not null)
+        HadProblemThisSession = true;
+        ShowMessage(MessageKeys.Error, MessageSeverity.Error, text);
+    }
+
+    private void ShowMessage(string key, MessageSeverity severity, string text) =>
+        MessageShown?.Invoke(new Message(key, severity, text, []));
+
+    // Each load or add starts by closing what the previous one reported, so the bar describes the
+    // latest action. The Saved row stays: it is about a file, not about what is loaded.
+    private void ClosePreviousReports()
+    {
+        foreach (string key in (string[])[
+            MessageKeys.Error, MessageKeys.SkippedFiles, MessageKeys.UnreadableFiles, MessageKeys.MissingAudio, MessageKeys.UnreadableAudio])
         {
-            HadProblemThisSession = true;
+            MessageClosed?.Invoke(key);
+        }
+    }
+
+    // Skipped unsupported files are a Warning row, as are music files that couldn't be found or
+    // read; only the last two count against the rating prompt, and their callers set that.
+    // formatKeyStem names a resw pair: "{stem}One" for a single file and "{stem}Many" for more.
+    private void ReportSkipped(IReadOnlyList<string> names, string key, string formatKeyStem)
+    {
+        if (names.Count > 0)
+        {
+            string text = SkippedFilesText.Format(
+                names, ResourceLoader.GetString(formatKeyStem + "One"), ResourceLoader.GetString(formatKeyStem + "Many"));
+            ShowMessage(key, MessageSeverity.Warning, text);
         }
     }
 
@@ -178,7 +174,7 @@ public partial class MainViewModel : ObservableObject
     // slide add/remove/reorder, duration edits, transition timing, and audio track changes.
     // Bar widths and the summary text are computed here rather than in MainWindow's XAML: x:Bind
     // function/converter bindings are unreliable with a Window (not FrameworkElement) code-behind
-    // root (see MainWindow.xaml's ErrorMessage binding comment for the same limitation), so the
+    // root (see MainWindow.xaml's primary-actions comment for the same limitation), so the
     // view stays a plain {Binding} consumer of already-computed display values instead.
     //
     // The footer is full-width and responsive (audio-section-brief.md §3.6), so unlike the old
@@ -268,8 +264,8 @@ public partial class MainViewModel : ObservableObject
     // this original snapshot in its custom XML part, so reopening the PPTX restores the user's
     // exact authored durations rather than whatever FitSlides scaled them to (spec §4.2: "never
     // rewrites the stored per-slide values" — the same invariant JSON save already honours).
-    internal Task RenderPptxAsync(string outputPath, CancellationToken cancellationToken) =>
-        PptxSlideshowWriter.WriteAsync(CreateSaveSnapshot(), outputPath, cancellationToken);
+    internal Task RenderPptxAsync(string outputPath, IProgress<RenderProgress>? progress, CancellationToken cancellationToken) =>
+        PptxSlideshowWriter.WriteAsync(CreateSaveSnapshot(), outputPath, progress, cancellationToken);
 
     // Replaces the current project outright (Slides/AudioTracks cleared first) — unlike
     // LoadSlidesAsync, which only ever runs against a fresh, empty VM, Open can be clicked with a
@@ -281,7 +277,7 @@ public partial class MainViewModel : ObservableObject
     internal async Task LoadProjectAsync(string projectPath)
     {
         IsLoading = true;
-        ErrorMessage = null;
+        ClosePreviousReports();
         try
         {
             SlideshowProject loaded = string.Equals(Path.GetExtension(projectPath), ".pptx", StringComparison.OrdinalIgnoreCase)
@@ -324,10 +320,10 @@ public partial class MainViewModel : ObservableObject
                 }
             }
 
-            SetSkippedFiles(missingAudioNames, "MissingAudioTracksFormat");
             if (missingAudioNames.Count > 0)
             {
                 HadProblemThisSession = true;
+                ReportSkipped(missingAudioNames, MessageKeys.MissingAudio, "MissingAudio");
             }
 
             ReportUndecodableAudio(undecodableAudioNames);
@@ -356,7 +352,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             AppLog.LogError("LoadProjectAsync", ex);
-            ErrorMessage = ex.Message;
+            ShowError(ex.Message);
         }
         finally
         {
@@ -364,18 +360,10 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    public static bool IsSupportedImage(string path) =>
-        SupportedImageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
-
-    public static bool IsSupportedAudio(string path) =>
-        SupportedAudioExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
-
-    public static IReadOnlyList<string> SupportedFileTypeFilters =>
-        [.. SupportedImageExtensions, .. SupportedAudioExtensions];
-
     public async Task LoadFolderAsync(string folderPath)
     {
         FolderPath = folderPath;
+        ClosePreviousReports();
 
         // Directory.EnumerateFiles validates the path eagerly (throws synchronously at the call
         // site, not lazily during enumeration) — catch it here rather than letting it escape the
@@ -388,7 +376,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             AppLog.LogError("LoadFolderAsync", ex);
-            ErrorMessage = ex.Message;
+            ShowError(ex.Message);
             return;
         }
 
@@ -401,35 +389,20 @@ public partial class MainViewModel : ObservableObject
     public Task LoadFilesAsync(IReadOnlyList<string> filePaths, IReadOnlyList<string> skippedNames)
     {
         FolderPath = filePaths.Count > 0 ? Path.GetDirectoryName(filePaths[0]) : null;
-        SetSkippedFiles(skippedNames);
+        ClosePreviousReports();
+        ReportSkipped(skippedNames, MessageKeys.SkippedFiles, "SkippedFiles");
         return LoadSlidesAsync(filePaths);
     }
 
-    private void SetSkippedFiles(IReadOnlyList<string> skippedNames, string formatResourceKey = "SkippedFilesFormat")
-    {
-        ShowSkippedFilesMessage(skippedNames.Count > 0
-            ? string.Format(
-                ResourceLoader.GetString(formatResourceKey), skippedNames.Count, string.Join(", ", skippedNames))
-            : null);
-    }
-
-    // Cycled through false so the InfoBar reopens after the user has closed it: its IsOpen binding
-    // is one-way, so re-asserting an already-true HasSkippedFiles would raise no change.
-    private void ShowSkippedFilesMessage(string? message)
-    {
-        HasSkippedFiles = false;
-        SkippedFilesMessage = message;
-        HasSkippedFiles = message is not null;
-    }
-
+    // A plain folder load (the dev launch path and Choose folder…) leaves out unsupported files
+    // without reporting them; the shell extension reports its own skips through LoadFilesAsync.
     private async Task LoadSlidesAsync(IEnumerable<string> paths)
     {
         IsLoading = true;
-        ErrorMessage = null;
         try
         {
-            List<string> imagePaths = paths.Where(IsSupportedImage).OrderBy(p => p, NaturalSortComparer.Instance).ToList();
-            List<string> audioPaths = paths.Where(IsSupportedAudio).ToList();
+            List<string> imagePaths = paths.Where(SupportedFiles.IsImage).OrderBy(p => p, NaturalSortComparer.Instance).ToList();
+            List<string> audioPaths = paths.Where(SupportedFiles.IsAudio).ToList();
 
             _suppressCollectionTracking = true;
             foreach (string path in imagePaths)
@@ -461,7 +434,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             AppLog.LogError("LoadSlidesAsync", ex);
-            ErrorMessage = ex.Message;
+            ShowError(ex.Message);
         }
         finally
         {
@@ -507,19 +480,14 @@ public partial class MainViewModel : ObservableObject
         return built;
     }
 
-    // Shown in the skipped-files banner alongside the other "we left these out" messages, appended
-    // when the shell extension or a missing-source check already put something there.
+    // Its own row, beside any unsupported-file or missing-track row, since the cause differs.
     private void ReportUndecodableAudio(IReadOnlyList<string> names)
     {
-        if (names.Count == 0)
+        if (names.Count > 0)
         {
-            return;
+            HadProblemThisSession = true;
+            ReportSkipped(names, MessageKeys.UnreadableAudio, "UnreadableAudio");
         }
-
-        HadProblemThisSession = true;
-        string message = string.Format(
-            ResourceLoader.GetString("UndecodableAudioFormat"), names.Count, string.Join(", ", names));
-        ShowSkippedFilesMessage(HasSkippedFiles ? $"{SkippedFilesMessage}\n{message}" : message);
     }
 
     // Single choke point for constructing an AudioTrackItem so every call site gets its waveform
@@ -719,81 +687,90 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
-    // Adds photos from inside the app (brief §3.10) — the app previously had no way to do this at
-    // all; Open… only opens a saved project. Mirrors AddAudioTracksAsync's shape: skipped-file
-    // reporting, one undo entry for the whole batch, appended after whatever's already loaded.
-    public async Task AddImagesAsync(IReadOnlyList<string> paths)
+    // The + beside SLIDES (brief §3.10). Its picker only offers photos, so a skip here is rare.
+    public Task AddImagesAsync(IReadOnlyList<string> paths)
     {
-        List<string> supported = paths.Where(IsSupportedImage).ToList();
-        List<string> skippedNames = paths.Except(supported).Select(Path.GetFileName).ToList()!;
-        SetSkippedFiles(skippedNames);
+        ClosePreviousReports();
+        ReportSkipped(paths.Where(p => !SupportedFiles.IsImage(p)).Select(Path.GetFileName).ToList()!, MessageKeys.SkippedFiles, "SkippedFiles");
+        return AppendAsync(paths.Where(SupportedFiles.IsImage).ToList(), []);
+    }
 
-        if (supported.Count == 0)
+    // The + beside AUDIO.
+    public Task AddAudioTracksAsync(IReadOnlyList<string> paths)
+    {
+        ClosePreviousReports();
+        ReportSkipped(paths.Where(p => !SupportedFiles.IsAudio(p)).Select(Path.GetFileName).ToList()!, MessageKeys.SkippedFiles, "SkippedFiles");
+        return AppendAsync([], paths.Where(SupportedFiles.IsAudio).ToList());
+    }
+
+    // Files and folders dragged in from File Explorer. Photos go in natural name order, as from the
+    // right-click menu, since the order Explorer hands over is just the order they were clicked.
+    public Task AddDroppedAsync(IReadOnlyList<string> droppedPaths)
+    {
+        ExpandedSelection selection = ExpandedSelection.Of(droppedPaths);
+        ClosePreviousReports();
+        ReportSkipped(selection.SkippedNames, MessageKeys.SkippedFiles, "SkippedFiles");
+        if (selection.UnreadableNames.Count > 0)
+        {
+            HadProblemThisSession = true;
+            ReportSkipped(selection.UnreadableNames, MessageKeys.UnreadableFiles, "UnreadableFiles");
+        }
+
+        return AppendAsync(
+            selection.SupportedPaths.Where(SupportedFiles.IsImage).OrderBy(p => p, NaturalSortComparer.Instance).ToList(),
+            selection.SupportedPaths.Where(SupportedFiles.IsAudio).ToList());
+    }
+
+    // Adding never replaces (app-conventions.md → Add button): photos and music go after what is
+    // loaded, keeping its edits, as one undo step however many of each there are. The callers
+    // report what they left out first.
+    private async Task AppendAsync(IReadOnlyList<string> imagePaths, IReadOnlyList<string> audioPaths)
+    {
+        var addedSlides = new List<SlideItem>();
+        foreach (string path in imagePaths)
+        {
+            int rotation = await SlideImageLoader.DetectExifRotationDegreesAsync(path);
+            addedSlides.Add(new SlideItem(new Slide { SourcePath = path, RotationDegrees = rotation }));
+        }
+
+        List<AudioTrackItem> addedTracks = [.. (await BuildAudioTracksSkippingUndecodableAsync(audioPaths)).Select(CreateAudioTrackItem)];
+        if (addedSlides.Count == 0 && addedTracks.Count == 0)
         {
             return;
         }
 
-        var added = new List<SlideItem>();
-        foreach (string path in supported)
-        {
-            int rotation = await SlideImageLoader.DetectExifRotationDegreesAsync(path);
-            added.Add(new SlideItem(new Slide { SourcePath = path, RotationDegrees = rotation }));
-        }
-
         _suppressCollectionTracking = true;
-        foreach (SlideItem item in added)
+        foreach (SlideItem item in addedSlides)
         {
             Slides.Add(item);
         }
-        _suppressCollectionTracking = false;
-        RenumberSlides();
 
-        _undoStack.Push(() =>
-        {
-            _suppressCollectionTracking = true;
-            foreach (SlideItem item in added)
-            {
-                Slides.Remove(item);
-            }
-            _suppressCollectionTracking = false;
-            RenumberSlides();
-        });
-
-        await Task.WhenAll(added.Select(LoadSlideAsync));
-    }
-
-    public async Task AddAudioTracksAsync(IReadOnlyList<string> paths)
-    {
-        List<string> supported = paths.Where(IsSupportedAudio).ToList();
-        if (supported.Count == 0)
-        {
-            return;
-        }
-
-        List<AudioTrackItem> added = [.. (await BuildAudioTracksSkippingUndecodableAsync(supported)).Select(CreateAudioTrackItem)];
-        if (added.Count == 0)
-        {
-            return;
-        }
-
-        _suppressCollectionTracking = true;
-        foreach (AudioTrackItem item in added)
+        foreach (AudioTrackItem item in addedTracks)
         {
             AudioTracks.Add(item);
         }
         _suppressCollectionTracking = false;
+        RenumberSlides();
         RenumberAudioTracks();
 
         _undoStack.Push(() =>
         {
             _suppressCollectionTracking = true;
-            foreach (AudioTrackItem item in added)
+            foreach (SlideItem item in addedSlides)
+            {
+                Slides.Remove(item);
+            }
+
+            foreach (AudioTrackItem item in addedTracks)
             {
                 AudioTracks.Remove(item);
             }
             _suppressCollectionTracking = false;
+            RenumberSlides();
             RenumberAudioTracks();
         });
+
+        await Task.WhenAll(addedSlides.Select(LoadSlideAsync));
     }
 
     public void RemoveAudioTrack(AudioTrackItem item)

@@ -5,7 +5,8 @@
     xmlns:vm="using:ClickToSlideshow.App.ViewModels"
     xmlns:converters="using:ClickToSlideshow.App.Converters"
     xmlns:about="using:Bureau.Common.About"
-    xmlns:help="using:Bureau.Common.Help">
+    xmlns:help="using:Bureau.Common.Help"
+    xmlns:messages="using:Bureau.Common.Messages">
 
     <Grid x:Name="RootGrid" Background="{ThemeResource AppCanvasBackgroundBrush}">
         <Grid.Resources>
@@ -75,9 +76,11 @@
                         Text="{Binding Slides.Count, Converter={StaticResource SlideCount}}"/>
 
                     <!-- Primary actions (spec §4.3). No IsEnabled binding on either: the
-                         empty-project no-op is handled in each click handler itself, same reason
-                         ErrorMessage below uses {Binding} not x:Bind — x:Bind + Converter doesn't
-                         compile at a Window root. -->
+                         empty-project no-op is handled in each click handler itself, because
+                         x:Bind + Converter doesn't compile when the code-behind root is a Window
+                         (not FrameworkElement), a WinUI-desktop limitation confirmed in the
+                         sibling Img2PDF app; the Visibility bindings below use {Binding} for the
+                         same reason. -->
                     <Button
                         x:Uid="PlayButton"
                         Click="PlayButton_Click"
@@ -244,8 +247,12 @@
                  ListViewBase controls disable their own scrollbar and defer to this outer
                  ScrollViewer, which still virtualizes them correctly via WinUI's nested-viewport
                  support (EffectiveViewportChanged) rather than losing virtualization outright —
-                 this matters at the 300-photo scale spec §5 calls out. -->
-            <Grid Grid.Row="2">
+                 this matters at the 300-photo scale spec §5 calls out.
+                 AllowDrop takes files and folders from File Explorer anywhere over this row; the
+                 handlers are attached in code (MainWindow.xaml.cs) so they also see drags the
+                 slide grid and audio list have already handled. The transparent background makes
+                 the empty space below the lists a drop target too. -->
+            <Grid x:Name="ContentGrid" Grid.Row="2" AllowDrop="True" Background="Transparent">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
                         <!-- Slides section header (brief §3.1) -->
@@ -742,19 +749,11 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- Floating, not row-based: an Auto row here would shift the grid content when the bar
-                     opens/an error appears, and the user is looking at the grid when that happens.
-                     Anchored to this content Grid.Row, not the whole window, so it never overlaps
-                     the runtime footer pinned in the row below. -->
+                <!-- Floating, not row-based: an Auto row here would shift the grid content when a
+                     message or the save progress appears, and the user is looking at the grid
+                     when that happens. Anchored to this content Grid.Row, not the whole window, so
+                     it never overlaps the runtime footer pinned in the row below. -->
                 <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="12,8" Spacing="8">
-            <InfoBar
-                x:Name="SkippedFilesInfoBar"
-                x:Uid="SkippedFilesInfoBar"
-                Severity="Warning"
-                Message="{x:Bind ViewModel.SkippedFilesMessage, Mode=OneWay}"
-                IsOpen="{x:Bind ViewModel.HasSkippedFiles, Mode=OneWay}"
-                IsClosable="True"/>
-
             <StackPanel
                 x:Name="SaveProgressPanel"
                 Orientation="Horizontal"
@@ -775,32 +774,11 @@
                 <Button x:Uid="CancelSaveButton" Click="CancelSaveButton_Click"/>
             </StackPanel>
 
-            <InfoBar
-                x:Name="SaveSuccessInfoBar"
-                x:Uid="SaveSuccessInfoBar"
-                Severity="Success"
-                IsOpen="False"
-                IsClosable="True">
-                <InfoBar.Content>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Uid="OpenSavedFileButton" Click="OpenSavedFile_Click"/>
-                        <Button x:Uid="ShowInFolderButton" Click="ShowSavedFileInFolder_Click"/>
-                    </StackPanel>
-                </InfoBar.Content>
-            </InfoBar>
+            <!-- Every message (saved, skipped, errors) goes through the shared bar
+                 (Bureau.Common app-conventions.md → Message bar); MainWindow.xaml.cs forwards the
+                 view model's messages to it. -->
+            <messages:MessageBar x:Name="Messages"/>
                 </StackPanel>
-
-                <!-- Classic {Binding}, not x:Bind: x:Bind + Converter fails to compile when the
-                     code-behind root is a Window (not FrameworkElement) — WinUI-desktop
-                     limitation, confirmed in the sibling Img2PDF app. Anchored to this content
-                     Grid.Row, same reasoning as the floating StackPanel above. -->
-                <TextBlock
-                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                    Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                    Visibility="{Binding ErrorMessage, Converter={StaticResource BoolToVisibility}}"
-                    Margin="12,8"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Bottom"/>
             </Grid>
 
             <!-- Runtime footer (brief §3.6) — full width, spans the window, both bars share one

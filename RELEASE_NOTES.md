@@ -2,11 +2,24 @@
 
 ## 1.0.2 — unreleased
 
+### Improvements
+
+- **Drag photos and music in.** Drag files or folders from File Explorer onto the window to add
+  them at the end of the show. A folder adds the photos and music directly inside it, the same
+  as right-clicking it.
+- **Progress when saving a PowerPoint.** Saving as PowerPoint now shows how far it has got, with
+  a Cancel button, just like saving a video.
+- **Clearer messages.** Saved files, skipped files and problems now appear as messages at the
+  bottom of the window, each with its own close button, in the same style as our other apps.
+
 ### Fixes
 
 - **Original resolution now works.** Saving a video or PowerPoint with Resolution set to
   Original used to fail with an error. It now uses the size of your largest photo (up to what
   video players accept), and every photo fits or fills that frame.
+- **Missing-extension advice.** When a photo needs a Microsoft Store extension, its message used
+  to say to "reload this file", which the app has no way to do. It now says to remove the slide
+  and add the photo again.
 
 ### Corrections
 

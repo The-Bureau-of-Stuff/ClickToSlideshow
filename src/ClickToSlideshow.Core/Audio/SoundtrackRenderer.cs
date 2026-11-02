@@ -14,7 +14,7 @@ namespace ClickToSlideshow.Core.Audio;
 internal static class SoundtrackRenderer
 {
     public static Task RenderMp3Async(
-        SlideshowProject project, string outputPath, CancellationToken cancellationToken)
+        SlideshowProject project, string outputPath, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         var composition = new MediaComposition();
 
@@ -25,6 +25,6 @@ internal static class SoundtrackRenderer
 
         return FadedSoundtrackRenderer.RenderWithFadedAudioAsync(
             project, composition, outputPath, MediaEncodingProfile.CreateMp3(AudioEncodingQuality.High),
-            progress: null, cancellationToken);
+            progress, cancellationToken);
     }
 }

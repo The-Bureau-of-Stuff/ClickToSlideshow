@@ -35,7 +35,7 @@ public partial class App : Application
         {
             if (_window is MainWindow mainWindow)
             {
-                mainWindow.ViewModel.ErrorMessage = ResourceLoader.GetString("UnexpectedErrorMessage");
+                mainWindow.ViewModel.ShowError(ResourceLoader.GetString("UnexpectedErrorMessage"));
             }
         }
         catch (Exception)

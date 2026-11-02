@@ -86,9 +86,12 @@
   <data name="SaveProgressFramesFormat" xml:space="preserve"><value>Rendering slides&#8230; {0}%</value></data>
   <data name="SaveProgressAudioFormat" xml:space="preserve"><value>Adding music&#8230; {0}%</value></data>
   <data name="CurrentBackgroundColorPreview.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Current background colour</value></data>
-  <data name="SaveSuccessInfoBar.Title" xml:space="preserve"><value>Saved</value></data>
-  <data name="OpenSavedFileButton.Content" xml:space="preserve"><value>Open</value></data>
-  <data name="ShowInFolderButton.Content" xml:space="preserve"><value>Show in folder</value></data>
+  <data name="SavedFormat" xml:space="preserve">
+    <value>Saved {0}</value>
+    <comment>{0} = the saved file's name, e.g. "Saved Slideshow_2026-11-02.mp4"</comment>
+  </data>
+  <data name="SavedOpenAction" xml:space="preserve"><value>Open</value></data>
+  <data name="SavedShowInFolderAction" xml:space="preserve"><value>Show in folder</value></data>
   <data name="AboutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>About ClickTo: Slideshow</value></data>
   <data name="AboutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>About ClickTo: Slideshow</value></data>
 
@@ -103,6 +106,8 @@
 A window opens showing every photo as a thumbnail, with any music in the audio strip below. From there you can drag the photos into order, set how long each one stays on screen, press Play to watch it fullscreen, or save it.
 
 You can also right-click a folder and choose Create slideshow. That adds the photos and music directly inside the folder, but not those in folders within it.
+
+Once the window is open, you can drag more photos, music or folders onto it from File Explorer. They are added at the end, the same way.
 
 Your files stay where they are. ClickTo: Slideshow only reads them; it never moves, changes or deletes them.</value></data>
   <data name="HelpSupportedFilesTitle" xml:space="preserve"><value>Supported photo and music files</value></data>
@@ -120,13 +125,15 @@ GIF isn't supported. A GIF can be animated, and a slide could show only its firs
   <data name="HelpSkippedFilesTitle" xml:space="preserve"><value>Photos that can't load, and skipped files</value></data>
   <data name="HelpSkippedFilesBody" xml:space="preserve"><value>When a photo can't be opened, its slide stays in the grid and shows "Can't load". Click it to see why.
 
-If Windows is missing the extension for that kind of photo (HEIC, WebP or camera RAW), the message names what to install and has an Open Microsoft Store button. For AVIF, install "AV1 Video Extension" from the Store. After installing, remove the slide and add the photo again with the + beside SLIDES.
+If Windows is missing the extension for that kind of photo (HEIC, WebP or camera RAW), the message names what to install and has an Open Microsoft Store button. For AVIF, install "AV1 Video Extension" from the Store. After installing, remove the slide and add the photo again, with the + beside SLIDES or by dragging it onto the window.
 
 Remove any slide that can't load before you play or save the show.
 
-Some files are skipped instead of added, and a bar at the bottom of the window lists them. That happens when you choose Create slideshow on a selection or folder holding files ClickTo: Slideshow can't use, such as GIFs, documents or videos, and when you add photos with + and some aren't a supported type. It also happens when a music file can't be read, or a reopened project's music can't be found.
+Some files are skipped instead of added, and a message at the bottom of the window lists them. That happens when you choose Create slideshow on, or drag onto the window, a selection or folder holding files ClickTo: Slideshow can't use, such as GIFs, documents or videos. A folder with no photos or music directly inside it is skipped by its own name; folders inside it are left alone. It also happens when a music file can't be read, when a reopened project's music can't be found, and when a dragged photo can't be read, such as one dragged straight from a phone (copy it to the PC first, then drag it in).
 
-Close the bar with its ×. Skipped files are simply left out; nothing happens to them.</value></data>
+The same photo or music file can be added more than once, for example to open and close the show with the same picture, so nothing is skipped for being there already.
+
+Close a message with its ×. Skipped files are simply left out; nothing happens to them.</value></data>
   <data name="HelpArrangingSlidesTitle" xml:space="preserve"><value>Arranging slides</value></data>
   <data name="HelpArrangingSlidesBody" xml:space="preserve"><value>Drag a slide to move it. To work on several slides at once, select them with Ctrl+click or Shift+click.
 
@@ -136,7 +143,7 @@ Hover over a slide to show its buttons: preview, rotate right, set duration, set
 
 Photos the camera marked as taken sideways are turned the right way up for you.
 
-To add more photos, use the + beside SLIDES. They go at the end.
+To add more photos, use the + beside SLIDES, or drag them, or a folder of them, onto the window from File Explorer. They go at the end.
 
 Remove takes a slide out of the show only. The photo itself stays where it is.
 
@@ -160,7 +167,7 @@ Every change of slide takes the transition duration, even a Cut: the old slide s
 
 The music fades out over the last 2 seconds of the show, when you play it and in a saved video or PowerPoint. A PowerPoint also fades in on its first slide. The picture itself doesn't fade in or out at the start and end of a played show or a video.</value></data>
   <data name="HelpMusicTitle" xml:space="preserve"><value>Music in the audio strip</value></data>
-  <data name="HelpMusicBody" xml:space="preserve"><value>Music you selected along with the photos appears in the AUDIO strip below the slides. To add more, use the + beside AUDIO. New tracks go at the end.
+  <data name="HelpMusicBody" xml:space="preserve"><value>Music you selected along with the photos appears in the AUDIO strip below the slides. To add more, use the + beside AUDIO, or drag music files onto the window from File Explorer. New tracks go at the end.
 
 The tracks play one after another, in the order shown, from the first slide. Drag a track to change the order. Remove a track with its ×; Undo brings it back.
 
@@ -206,11 +213,11 @@ Changes you make in the editor while a show plays appear the next time you press
 
 Video (MP4): a video that plays almost anywhere, with the transitions and music built in. A bar shows how far it has got, first "Rendering slides" then "Adding music", with a Cancel button. Cancelling leaves no half-made file behind.
 
-PowerPoint (PPTX): a presentation with one slide per photo that moves on by itself, with the same transitions and the music as one soundtrack. Each slide's notes give the photo's file name and date taken. The photos and music are copied into the file, so it plays on another PC. A PowerPoint has no progress bar or Cancel.
+PowerPoint (PPTX): a presentation with one slide per photo that moves on by itself, with the same transitions and the music as one soundtrack. Each slide's notes give the photo's file name and date taken. The photos and music are copied into the file, so it plays on another PC. The same bar shows how far it has got, "Adding music" first if the show has any, then "Rendering slides", with a Cancel button that also leaves no half-made file.
 
 Project (JSON): a small file that remembers your slides, their order and times, transitions, music and options, so you can carry on later. It holds no photos or music, only where they are. See Reopening a project.
 
-When it's done, a Saved bar appears with buttons to open the file or show it in its folder.
+When it's done, a Saved message appears at the bottom of the window with buttons to open the file or show it in its folder.
 
 Saving never changes your photos or music.</value></data>
   <data name="HelpReopeningTitle" xml:space="preserve"><value>Reopening a project</value></data>
@@ -222,7 +229,7 @@ A project file remembers where the photos and music are. If you move it, move th
 
 A PowerPoint remembers only file names, so it finds the photos and music only when they are in the same folder as the .pptx. The PowerPoint itself still plays anywhere, because it has its own copies.
 
-A photo that can't be found shows "Can't load" on its slide. Music that can't be found is left out and listed in the bar at the bottom. Put the files back and open the project again, or remove what's missing before you save.</value></data>
+A photo that can't be found shows "Can't load" on its slide. Music that can't be found is left out and listed in a message at the bottom of the window. Put the files back and open the project again, or remove what's missing before you save.</value></data>
   <data name="HelpPrivacyTitle" xml:space="preserve"><value>Privacy</value></data>
   <data name="HelpPrivacyBody" xml:space="preserve"><value>ClickTo: Slideshow works entirely on your PC. It never goes online, needs no account, and sends nothing anywhere, not even usage statistics. It works the same with no internet connection. The Open Microsoft Store button and the request to rate the app hand you over to the Microsoft Store app; ClickTo: Slideshow itself makes no connection.
 
@@ -305,8 +312,8 @@ Esc | Close Help</value></data>
   <data name="AudioMatchTrimItem.Content" xml:space="preserve"><value>Trim audio</value></data>
   <data name="AudioMatchFitSlidesItem.Content" xml:space="preserve"><value>Fit slides to audio</value></data>
 
-  <!-- InfoBars -->
-  <data name="SkippedFilesInfoBar.Title" xml:space="preserve"><value>Some items were skipped</value></data>
+  <!-- Drag and drop from File Explorer -->
+  <data name="DropCaption" xml:space="preserve"><value>Add to slideshow</value></data>
 
   <!-- Preview overlay -->
   <data name="PreviewCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Close preview</value></data>
@@ -347,23 +354,47 @@ Esc | Close Help</value></data>
     <comment>{0} = slide count, always 0 or 2+ (the "1 slide" case uses SlideCountSingular instead)</comment>
   </data>
 
-  <!-- ViewModel-composed messages -->
-  <data name="SkippedFilesFormat" xml:space="preserve">
-    <value>{0} item(s) skipped: {1}</value>
-    <comment>{0} = count, {1} = comma-separated file names</comment>
+  <!-- ViewModel-composed messages. Skipped lists come in pairs, "One" for a single file and
+       "Many" for more (SkippedFilesText), never "(s)" (Bureau.Common app-conventions.md →
+       Message bar). -->
+  <data name="SkippedFilesOne" xml:space="preserve">
+    <value>Skipped {0}</value>
+    <comment>{0} = the file name, e.g. "Skipped notes.txt": a file that isn't a supported photo or music type</comment>
   </data>
-  <data name="MissingAudioTracksFormat" xml:space="preserve">
-    <value>{0} audio track(s) could not be found and were skipped: {1}</value>
-    <comment>{0} = count, {1} = comma-separated file names — shown after opening a project whose audio source(s) moved or were deleted</comment>
+  <data name="SkippedFilesMany" xml:space="preserve">
+    <value>{0} files skipped: {1}</value>
+    <comment>{0} = count (2 or more), {1} = comma-separated file names</comment>
   </data>
-  <data name="UndecodableAudioFormat" xml:space="preserve">
-    <value>{0} audio file(s) could not be read and were skipped: {1}</value>
-    <comment>{0} = count, {1} = comma-separated file names — an .ogg/.opus file that is corrupt or not really Ogg audio</comment>
+  <data name="UnreadableFilesOne" xml:space="preserve">
+    <value>Skipped {0}: it can't be read</value>
+    <comment>{0} = the file name — a dropped photo or music file that isn't on disk, such as one dragged from a phone</comment>
+  </data>
+  <data name="UnreadableFilesMany" xml:space="preserve">
+    <value>{0} files skipped because they can't be read: {1}</value>
+    <comment>{0} = count (2 or more), {1} = comma-separated file names</comment>
+  </data>
+  <data name="MissingAudioOne" xml:space="preserve">
+    <value>Skipped {0}: it can't be found</value>
+    <comment>{0} = the file name — a reopened project's music file that moved or was deleted</comment>
+  </data>
+  <data name="MissingAudioMany" xml:space="preserve">
+    <value>{0} music files skipped because they can't be found: {1}</value>
+    <comment>{0} = count (2 or more), {1} = comma-separated file names</comment>
+  </data>
+  <data name="UnreadableAudioOne" xml:space="preserve">
+    <value>Skipped {0}: it can't be read</value>
+    <comment>{0} = the file name — an .ogg/.opus file that is corrupt or not really Ogg audio</comment>
+  </data>
+  <data name="UnreadableAudioMany" xml:space="preserve">
+    <value>{0} music files skipped because they can't be read: {1}</value>
+    <comment>{0} = count (2 or more), {1} = comma-separated file names</comment>
   </data>
   <data name="SourceFileMissingMessage" xml:space="preserve"><value>This file could not be found — it may have moved or been deleted.</value></data>
-  <data name="HeifCodecMissingMessage" xml:space="preserve"><value>This HEIC photo needs two components from the Microsoft Store to open: "HEIF Image Extensions" and a separate HEVC decoder ("HEVC Video Extensions", or the free "HEVC Video Extensions from Device Manufacturer" if your PC's maker preinstalled it). Install both, then reload this file.</value></data>
-  <data name="RawCodecMissingMessage" xml:space="preserve"><value>This camera RAW photo needs the free "Raw Image Extension" app from the Microsoft Store to open. Install it, then reload this file.</value></data>
-  <data name="WebpCodecMissingMessage" xml:space="preserve"><value>This WEBP photo needs the "Webp Image Extensions" app from the Microsoft Store to open. Install it, then reload this file.</value></data>
+  <!-- The codec messages end with the same fix the Help topic "Photos that can't load, and
+       skipped files" gives; keep the two in step. -->
+  <data name="HeifCodecMissingMessage" xml:space="preserve"><value>This HEIC photo needs two components from the Microsoft Store to open: "HEIF Image Extensions" and a separate HEVC decoder ("HEVC Video Extensions", or the free "HEVC Video Extensions from Device Manufacturer" if your PC's maker preinstalled it). Install both, then remove this slide and add the photo again.</value></data>
+  <data name="RawCodecMissingMessage" xml:space="preserve"><value>This camera RAW photo needs the free "Raw Image Extension" app from the Microsoft Store to open. Install it, then remove this slide and add the photo again.</value></data>
+  <data name="WebpCodecMissingMessage" xml:space="preserve"><value>This WEBP photo needs the "Webp Image Extensions" app from the Microsoft Store to open. Install it, then remove this slide and add the photo again.</value></data>
   <data name="CodecMissingLinkButton.Content" xml:space="preserve"><value>Open Microsoft Store</value></data>
   <data name="SaveVideoFileTypeLabel" xml:space="preserve"><value>MP4 Video</value></data>
   <data name="SavePptxFileTypeLabel" xml:space="preserve"><value>PowerPoint Presentation</value></data>

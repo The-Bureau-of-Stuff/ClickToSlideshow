@@ -8,7 +8,8 @@
 namespace ClickToSlideshow::ShellExtension
 {
     // Combined image + audio set — must be kept in lockstep with
-    // MainViewModel.SupportedImageExtensions/SupportedAudioExtensions (ClickToSlideshow.App).
+    // SupportedFiles.ImageExtensions/AudioExtensions (ClickToSlideshow.App); SupportedFilesTests
+    // fails if they differ.
     // This is the visibility gate for the context menu entry only; the extension does not
     // classify image-vs-audio (spec §4.1) — the App owns that, since files added from inside
     // the app go through the same classification and duplicating the audio table into C++

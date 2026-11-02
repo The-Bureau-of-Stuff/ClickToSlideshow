@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Bureau.Common;
 using Bureau.Common.Help;
+using Bureau.Common.Messages;
 using ClickToSlideshow.App.Diagnostics;
 using ClickToSlideshow.App.State;
 using ClickToSlideshow.App.ViewModels;
@@ -15,6 +16,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Windows.ApplicationModel.Resources;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.Storage.Streams;
@@ -38,7 +40,6 @@ public sealed partial class MainWindow : Window
     // export while a Save→Project picker (or the other way around) is still open — a gap
     // `_saveCts is not null` alone wouldn't cover.
     private bool _isSaving;
-    private string? _lastSavedPath;
 
     public MainWindow(string? folderPath)
     {
@@ -76,11 +77,19 @@ public sealed partial class MainWindow : Window
         // regardless, alongside (not instead of) GridView's own navigation.
         SlidesGridView.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(SlidesGridView_KeyDown), true);
 
+        // handledEventsToo for the same kind of reason: the slide grid and audio list take part in
+        // every drag over them for their own reorder, and a drop from File Explorer must still
+        // reach these when it lands on either list.
+        ContentGrid.AddHandler(UIElement.DragOverEvent, new DragEventHandler(ContentGrid_DragOver), true);
+        ContentGrid.AddHandler(UIElement.DropEvent, new DragEventHandler(ContentGrid_Drop), true);
+
         Title = ResourceLoader.GetString("WindowTitle");
         AboutDialog.ProductName = ResourceLoader.GetString("WindowTitle");
         AboutDialog.Description = ResourceLoader.GetString("AppDescriptionText");
         AboutDialog.LogDirectoryPath = AppLog.LogDirectoryPath;
         var viewModel = new MainViewModel(DispatcherQueue);
+        viewModel.MessageShown += message => Messages.Show(message.Key, message.Severity, message.Text, [.. message.Actions]);
+        viewModel.MessageClosed += Messages.Close;
         RootGrid.DataContext = viewModel;
         viewModel.PropertyChanged += (_, args) =>
         {
@@ -215,12 +224,32 @@ public sealed partial class MainWindow : Window
         }
 
         StorageFile? file = await PickSaveFileAsync(PickerLocationId.VideosLibrary, "SaveVideoFileTypeLabel", ".mp4");
-        if (file is null)
+        if (file is not null)
+        {
+            await SaveWithProgressAsync(file, (progress, token) => ViewModel.RenderVideoAsync(file.Path, progress, token));
+        }
+    }
+
+    private async void SavePptx_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Slides.Count == 0 || _isSaving)
         {
             return;
         }
 
+        StorageFile? file = await PickSaveFileAsync(PickerLocationId.DocumentsLibrary, "SavePptxFileTypeLabel", ".pptx");
+        if (file is not null)
+        {
+            await SaveWithProgressAsync(file, (progress, token) => ViewModel.RenderPptxAsync(file.Path, progress, token));
+        }
+    }
+
+    // Video and PowerPoint: the progress row with Cancel while it renders, then the Saved row and
+    // the rating prompt, or the error.
+    private async Task SaveWithProgressAsync(StorageFile file, Func<IProgress<RenderProgress>, CancellationToken, Task> render)
+    {
         _isSaving = true;
+        Messages.Close(MessageKeys.Saved);
         SaveProgressPanel.Visibility = Visibility.Visible;
         ShowSaveProgress(new RenderProgress(RenderPhase.Frames, 0));
 
@@ -230,21 +259,19 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            await ViewModel.RenderVideoAsync(file.Path, progress, _saveCts.Token);
-            _lastSavedPath = file.Path;
-            SaveSuccessInfoBar.Message = file.Name;
-            SaveSuccessInfoBar.IsOpen = true;
+            await render(progress, _saveCts.Token);
+            ShowSaved(file);
             saved = true;
         }
         catch (OperationCanceledException)
         {
-            // SlideshowRenderer.RenderAsync already cleans up any partial outputPath on
-            // cancellation — nothing left for this layer to delete.
+            // SlideshowRenderer.RenderAsync and PptxSlideshowWriter.WriteAsync both delete their
+            // partial output on cancellation, so nothing is left for this layer to delete.
         }
         catch (Exception ex)
         {
-            AppLog.LogError("SaveVideo_Click", ex);
-            ViewModel.ErrorMessage = ex.Message;
+            AppLog.LogError($"Save {file.FileType}", ex);
+            ViewModel.ShowError(ex.Message);
         }
         finally
         {
@@ -260,51 +287,28 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    // The success row carries Open and Show in folder (app-conventions.md → Message bar).
+    private void ShowSaved(StorageFile file)
+    {
+        string path = file.Path;
+        Messages.Show(
+            MessageKeys.Saved,
+            MessageSeverity.Success,
+            string.Format(ResourceLoader.GetString("SavedFormat"), file.Name),
+            new MessageAction(
+                ResourceLoader.GetString("SavedOpenAction"),
+                () => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })),
+            new MessageAction(
+                ResourceLoader.GetString("SavedShowInFolderAction"),
+                () => Process.Start("explorer.exe", $"/select,\"{path}\"")));
+    }
+
     private void ShowSaveProgress(RenderProgress report)
     {
         int percent = (int)Math.Round(report.Fraction * 100);
         string formatKey = report.Phase == RenderPhase.Audio ? "SaveProgressAudioFormat" : "SaveProgressFramesFormat";
         SaveProgressFill.Width = SaveProgressTrack.Width * Math.Clamp(report.Fraction, 0, 1);
         SaveProgressText.Text = string.Format(ResourceLoader.GetString(formatKey), percent);
-    }
-
-    private async void SavePptx_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.Slides.Count == 0 || _isSaving)
-        {
-            return;
-        }
-
-        StorageFile? file = await PickSaveFileAsync(PickerLocationId.DocumentsLibrary, "SavePptxFileTypeLabel", ".pptx");
-        if (file is null)
-        {
-            return;
-        }
-
-        _isSaving = true;
-        bool saved = false;
-        try
-        {
-            await ViewModel.RenderPptxAsync(file.Path, CancellationToken.None);
-            _lastSavedPath = file.Path;
-            SaveSuccessInfoBar.Message = file.Name;
-            SaveSuccessInfoBar.IsOpen = true;
-            saved = true;
-        }
-        catch (Exception ex)
-        {
-            AppLog.LogError("SavePptx_Click", ex);
-            ViewModel.ErrorMessage = ex.Message;
-        }
-        finally
-        {
-            _isSaving = false;
-        }
-
-        if (saved)
-        {
-            await OfferRatingIfSessionCleanAsync();
-        }
     }
 
     // Only after a finished video or PowerPoint, not a project-file save, which is a checkpoint
@@ -339,17 +343,16 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        Messages.Close(MessageKeys.Saved);
         try
         {
             ViewModel.SaveProjectJson(file.Path);
-            _lastSavedPath = file.Path;
-            SaveSuccessInfoBar.Message = file.Name;
-            SaveSuccessInfoBar.IsOpen = true;
+            ShowSaved(file);
         }
         catch (Exception ex)
         {
             AppLog.LogError("SaveProjectJson_Click", ex);
-            ViewModel.ErrorMessage = ex.Message;
+            ViewModel.ShowError(ex.Message);
         }
     }
 
@@ -387,22 +390,6 @@ public sealed partial class MainWindow : Window
     {
         AboutDialog.XamlRoot = RootGrid.XamlRoot;
         await AboutDialog.ShowAsync();
-    }
-
-    private void OpenSavedFile_Click(object sender, RoutedEventArgs e)
-    {
-        if (_lastSavedPath is not null)
-        {
-            Process.Start(new ProcessStartInfo(_lastSavedPath) { UseShellExecute = true });
-        }
-    }
-
-    private void ShowSavedFileInFolder_Click(object sender, RoutedEventArgs e)
-    {
-        if (_lastSavedPath is not null)
-        {
-            Process.Start("explorer.exe", $"/select,\"{_lastSavedPath}\"");
-        }
     }
 
     private bool _optionsExpanded;
@@ -722,7 +709,7 @@ public sealed partial class MainWindow : Window
     private async void AddAudioButton_Click(object sender, RoutedEventArgs e)
     {
         IReadOnlyList<StorageFile> files = await PickMultipleFilesAsync(
-            PickerViewMode.List, PickerLocationId.MusicLibrary, "AddAudioFolder", MainViewModel.SupportedAudioExtensions);
+            PickerViewMode.List, PickerLocationId.MusicLibrary, "AddAudioFolder", SupportedFiles.AudioExtensions);
         if (files.Count > 0)
         {
             await ViewModel.AddAudioTracksAsync(files.Select(f => f.Path).ToList());
@@ -734,11 +721,46 @@ public sealed partial class MainWindow : Window
     private async void AddImagesButton_Click(object sender, RoutedEventArgs e)
     {
         IReadOnlyList<StorageFile> files = await PickMultipleFilesAsync(
-            PickerViewMode.Thumbnail, PickerLocationId.PicturesLibrary, "AddPhotosFolder", MainViewModel.SupportedImageExtensions);
+            PickerViewMode.Thumbnail, PickerLocationId.PicturesLibrary, "AddPhotosFolder", SupportedFiles.ImageExtensions);
         if (files.Count > 0)
         {
             await ViewModel.AddImagesAsync(files.Select(f => f.Path).ToList());
         }
+    }
+
+    // Only a drag carrying files or folders is taken. The grid's and audio list's own reorder
+    // drags carry none, so they are left to the lists and keep working.
+    private void ContentGrid_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = ResourceLoader.GetString("DropCaption");
+        }
+    }
+
+    // The data is read before the deferral completes, as the drag source may let it go after. An
+    // item with no path on disk (a phone's photo over MTP) is passed by its name, so it is listed
+    // as unreadable rather than vanishing.
+    private async void ContentGrid_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            return;
+        }
+
+        DragOperationDeferral deferral = e.GetDeferral();
+        IReadOnlyList<IStorageItem> items;
+        try
+        {
+            items = await e.DataView.GetStorageItemsAsync();
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+
+        await ViewModel.AddDroppedAsync(items.Select(item => string.IsNullOrEmpty(item.Path) ? item.Name : item.Path).ToList());
     }
 
     // SettingsIdentifier is scoped per call site (not one shared value) so photos and audio each

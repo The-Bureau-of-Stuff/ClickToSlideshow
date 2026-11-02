@@ -287,6 +287,21 @@ Now specified in `spec.md` rather than open:
     back to 1080p, and the render then reports the unreadable photo as before.
   The rule is `Core/Video/OriginalFrameSize.cs`; `Mp4Profiles` applies it for the video pass and
   the PPTX writer, and the audio mux pass takes its size from the video pass's own output.
+- **Shared message bar and outside drop (2026-11-02, 1.0.2)** — the InfoBars and the red error
+  text are replaced by Bureau.Common's `MessageBar`, kept in the content row so it never covers
+  the runtime footer. Kinds get their own rows (`MessageKeys`): an unsupported file, a missing
+  track and an unreadable track are three different causes, so they no longer share one banner
+  joined by line breaks. The section headers keep their small + buttons rather than the shared
+  round add button, by Gavin's choice. Drops from File Explorer reuse the shell extension's
+  rules (`ExpandedSelection.Of` mirrors `ExplorerCommand.cpp`'s `Invoke`/`ExpandFolder`) so the
+  two routes can't disagree; a dragged item with no path on disk (a phone over MTP) is listed as
+  skipped by name rather than added as a slide that could never load. Choose folder… and the
+  dev folder launch still leave unsupported files out without listing them, as before.
+- **PPTX save progress (2026-11-02, 1.0.2)** — the PPTX writer takes the same
+  `IProgress<RenderProgress>` as the MP4 render and shares its row and Cancel. Its phases run
+  the other way round (Audio, then Frames) because slide 1 carries the soundtrack, so the
+  soundtrack has to exist before any slide is written; reordering that wasn't worth the risk to
+  a timing tree copied byte for byte from PowerPoint.
 
 ## Next step
 
