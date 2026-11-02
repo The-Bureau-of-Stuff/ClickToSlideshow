@@ -16,6 +16,13 @@
   a Cancel button, just like saving a video.
 - **Clearer messages.** Saved files, skipped files and problems now appear as messages at the
   bottom of the window, each with its own close button, in the same style as our other apps.
+- **More from The Bureau of Stuff.** The About box now lists our other apps, each linking to
+  its Microsoft Store page. Nothing is fetched online: the list is built into the app.
+- **Report a problem** now fills in your app version, Windows version and runtime version in
+  the email for you, and explains how to attach the log file.
+- **Rate the app.** After you save a video or PowerPoint, if nothing has gone wrong since the
+  app opened, it may ask once (and only once) whether you would like to rate it in the
+  Microsoft Store.
 
 ### Fixes
 
@@ -31,17 +38,6 @@
 - **Fullscreen on a second monitor.** The 1.0.0 notes said you could play fullscreen on
   whichever monitor you choose. You can't choose: with more than one screen, the show plays on
   one that isn't your main screen, so the editor stays where it is.
-
-## 1.0.1 — unreleased
-
-### Improvements
-
-- **More from The Bureau of Stuff.** The About box now lists our other apps, each linking to
-  its Microsoft Store page. Nothing is fetched online: the list is built into the app.
-- **Report a problem** now fills in your app version, Windows version and runtime version in
-  the email for you, and explains how to attach the log file.
-- **Rate the app.** After a video or PowerPoint save that went without a hitch, the app may ask
-  once (and only once) whether you would like to rate it in the Microsoft Store.
 
 ## 1.0.0 — September 2026
 
