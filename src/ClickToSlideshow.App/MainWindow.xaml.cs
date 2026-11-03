@@ -408,6 +408,11 @@ public sealed partial class MainWindow : Window
         OptionsHeaderChevron.Glyph = _optionsExpanded ? "" : "";
     }
 
+    // Sort's main part repeats the last order chosen (name until one is), as ClickToSpeech's does
+    // — Gavin, 2026-11-03.
+    private void SortButton_Click(SplitButton sender, SplitButtonClickEventArgs args) =>
+        ApplySortAndPersist(ViewModel.CurrentSortOrder);
+
     private void SortByName_Click(object sender, RoutedEventArgs e) => ApplySortAndPersist(SortOrder.NameNatural);
 
     private void SortByDateTaken_Click(object sender, RoutedEventArgs e) => ApplySortAndPersist(SortOrder.DateTaken);

@@ -22,7 +22,7 @@
   <data name="UndoButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Undo the last change</value></data>
   <data name="UndoButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Undo</value></data>
   <data name="SortButton.Content" xml:space="preserve"><value>Sort</value></data>
-  <data name="SortButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Change slide order</value></data>
+  <data name="SortButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Sort again by the last order chosen. The arrow has more choices.</value></data>
   <data name="SortButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Sort</value></data>
   <data name="SortByNameItem.Text" xml:space="preserve"><value>Name (natural)</value></data>
   <data name="SortByDateTakenItem.Text" xml:space="preserve"><value>Date taken</value></data>
@@ -137,7 +137,7 @@ Close a message with its ×. Skipped files are simply left out; nothing happens 
   <data name="HelpArrangingSlidesTitle" xml:space="preserve"><value>Arranging slides</value></data>
   <data name="HelpArrangingSlidesBody" xml:space="preserve"><value>Drag a slide to move it. To work on several slides at once, select them with Ctrl+click or Shift+click.
 
-Sort puts every slide in order by name (with numbers in counting order, so 2 comes before 10), by date taken, or by date modified. Photos with no date taken use their date modified. Reverse current flips the order you have now. The sort you chose last is used the next time you open photos.
+Sort puts every slide in order by name (with numbers in counting order, so 2 comes before 10), by date taken, or by date modified. Photos with no date taken use their date modified. Reverse current flips the order you have now. Click Sort itself to sort again by the order you chose last (by name until you choose one), or click the arrow beside it for all the choices. The sort you chose last is used the next time you open photos.
 
 Hover over a slide to show its buttons: preview, rotate right, set duration, set transition, and remove from show. Double-click a slide to see it larger.
 
