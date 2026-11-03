@@ -706,6 +706,19 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    // The empty state's picker takes photos and music together, so it is handed on as a drop
+    // would be: same split into slides and tracks, same order, same skipped-file messages.
+    private async void ChooseFilesButton_Click(object sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<StorageFile> files = await PickMultipleFilesAsync(
+            PickerViewMode.Thumbnail, PickerLocationId.PicturesLibrary, "ChooseFilesFolder",
+            [.. SupportedFiles.ImageExtensions, .. SupportedFiles.AudioExtensions]);
+        if (files.Count > 0)
+        {
+            await ViewModel.AddDroppedAsync(files.Select(f => f.Path).ToList());
+        }
+    }
+
     private async void AddAudioButton_Click(object sender, RoutedEventArgs e)
     {
         IReadOnlyList<StorageFile> files = await PickMultipleFilesAsync(
@@ -717,8 +730,7 @@ public sealed partial class MainWindow : Window
     }
 
     // Slides' own add button (brief §3.10) — previously the only "add" affordance was Open…,
-    // which opens a saved project, not raw images; this is a genuinely new capability. The empty
-    // state's Choose photos… uses it too.
+    // which opens a saved project, not raw images; this is a genuinely new capability.
     private async void AddImagesButton_Click(object sender, RoutedEventArgs e)
     {
         IReadOnlyList<StorageFile> files = await PickMultipleFilesAsync(

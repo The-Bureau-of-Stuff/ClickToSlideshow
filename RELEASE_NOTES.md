@@ -12,7 +12,7 @@
 - **Drag photos and music in.** Drag files or folders from File Explorer onto the window to add
   them at the end of the show. A folder adds the photos and music directly inside it, the same
   as right-clicking it. An empty slide list now says you can drop them there, and offers
-  **Choose photos…** as well as **Choose folder…**.
+  **Choose files…** (photos and music together) as well as **Choose folder…**.
 - **Progress when saving a PowerPoint.** Saving as PowerPoint now shows how far it has got, with
   a Cancel button, just like saving a video.
 - **Clearer messages.** Saved files, skipped files and problems now appear as messages at the

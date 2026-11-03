@@ -264,9 +264,9 @@ In this Help window
 Esc | Close Help</value></data>
 
   <!-- Empty state -->
-  <data name="EmptyStateText.Text" xml:space="preserve"><value>Drop photos or a folder here to get started</value></data>
-  <data name="ChoosePhotosButton.Content" xml:space="preserve"><value>Choose photos&#8230;</value></data>
-  <data name="ChoosePhotosButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Choose photos</value></data>
+  <data name="EmptyStateText.Text" xml:space="preserve"><value>Drop photos, music or a folder here to get started</value></data>
+  <data name="ChooseFilesButton.Content" xml:space="preserve"><value>Choose files&#8230;</value></data>
+  <data name="ChooseFilesButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Choose files</value></data>
   <data name="ChooseFolderButton.Content" xml:space="preserve"><value>Choose folder&#8230;</value></data>
   <data name="ChooseFolderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Choose folder</value></data>
 
