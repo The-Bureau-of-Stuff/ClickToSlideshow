@@ -216,7 +216,14 @@ public sealed partial class MainWindow : Window
         SyncOptionsControlsFromViewModel();
     }
 
-    private async void SaveVideo_Click(object sender, RoutedEventArgs e)
+    // Save's main part saves a video: nothing in the spec named a default, and MP4 is the format
+    // that plays anywhere. A fixed default rather than the last format used, so the tooltip can say
+    // exactly what a click does.
+    private async void SaveButton_Click(SplitButton sender, SplitButtonClickEventArgs args) => await SaveVideoAsync();
+
+    private async void SaveVideo_Click(object sender, RoutedEventArgs e) => await SaveVideoAsync();
+
+    private async Task SaveVideoAsync()
     {
         if (ViewModel.Slides.Count == 0 || _isSaving)
         {

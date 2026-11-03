@@ -92,6 +92,7 @@
                     </Button>
                     <SplitButton
                         x:Uid="SaveButton"
+                        Click="SaveButton_Click"
                         Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
                         BorderBrush="{ThemeResource AppToolbarButtonBorderBrush}">
                         <SplitButton.Flyout>

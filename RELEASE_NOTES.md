@@ -27,6 +27,8 @@
 
 ### Fixes
 
+- **Save button.** Clicking Save itself used to do nothing; only its arrow worked. It now saves
+  a video, and the arrow still offers PowerPoint and project.
 - **Original resolution now works.** Saving a video or PowerPoint with Resolution set to
   Original used to fail with an error. It now uses the size of your largest photo (up to what
   video players accept), and every photo fits or fills that frame.

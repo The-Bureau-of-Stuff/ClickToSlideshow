@@ -77,7 +77,7 @@
 
   <!-- Save (M4) -->
   <data name="SaveButton.Content" xml:space="preserve"><value>Save</value></data>
-  <data name="SaveButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Save the show</value></data>
+  <data name="SaveButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Save as a video (MP4). The arrow has more choices.</value></data>
   <data name="SaveButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Save</value></data>
   <data name="SaveVideoItem.Text" xml:space="preserve"><value>Video (MP4)&#8230;</value></data>
   <data name="SavePptxItem.Text" xml:space="preserve"><value>PowerPoint (PPTX)&#8230;</value></data>
@@ -209,7 +209,7 @@ At the end, the show stops on the last slide and the controls appear. Esc closes
 
 Changes you make in the editor while a show plays appear the next time you press Play.</value></data>
   <data name="HelpSavingTitle" xml:space="preserve"><value>Saving as a video, PowerPoint or project</value></data>
-  <data name="HelpSavingBody" xml:space="preserve"><value>Save has three choices. Each asks where to save, and suggests a name with today's date, such as Slideshow_2026-10-31.
+  <data name="HelpSavingBody" xml:space="preserve"><value>Click Save to save a video, or click the arrow beside it for all three choices. Each asks where to save, and suggests a name with today's date, such as Slideshow_2026-10-31.
 
 Video (MP4): a video that plays almost anywhere, with the transitions and music built in. A bar shows how far it has got, first "Rendering slides" then "Adding music", with a Cancel button. Cancelling leaves no half-made file behind.
 
