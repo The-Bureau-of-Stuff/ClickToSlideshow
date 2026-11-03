@@ -717,7 +717,8 @@ public sealed partial class MainWindow : Window
     }
 
     // Slides' own add button (brief §3.10) — previously the only "add" affordance was Open…,
-    // which opens a saved project, not raw images; this is a genuinely new capability.
+    // which opens a saved project, not raw images; this is a genuinely new capability. The empty
+    // state's Choose photos… uses it too.
     private async void AddImagesButton_Click(object sender, RoutedEventArgs e)
     {
         IReadOnlyList<StorageFile> files = await PickMultipleFilesAsync(

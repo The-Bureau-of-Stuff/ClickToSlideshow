@@ -295,11 +295,17 @@
                                 Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}">
                                 <FontIcon Glyph="&#xE8B9;" FontSize="48" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
                                 <TextBlock x:Uid="EmptyStateText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
-                                <Button
-                                    x:Uid="ChooseFolderButton"
-                                    Click="ChooseFolderButton_Click"
-                                    Style="{StaticResource AccentButtonStyle}"
-                                    HorizontalAlignment="Center"/>
+                                <!-- Choose photos… is the header + button's picker, so the empty
+                                     state offers no picker the populated grid doesn't. -->
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                    <Button
+                                        x:Uid="ChoosePhotosButton"
+                                        Click="AddImagesButton_Click"
+                                        Style="{StaticResource AccentButtonStyle}"/>
+                                    <Button
+                                        x:Uid="ChooseFolderButton"
+                                        Click="ChooseFolderButton_Click"/>
+                                </StackPanel>
                             </StackPanel>
 
                             <!-- Slide grid -->
