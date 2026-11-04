@@ -153,6 +153,57 @@ public class MainViewModelReorderTests
         Assert.Equal(0, viewModel.Slides[0].RotationDegrees);
     }
 
+    // EndSlideDrag/BeginSlideDrag must re-arm the guard, or the second drag records nothing and its
+    // Undo takes back the first drag instead.
+    [Fact]
+    public void TwoMultiTileSlideDragsInARow_AreAnUndoStepEach()
+    {
+        MainViewModel viewModel = CreateViewModelWithSlides("a", "b", "c", "d");
+
+        viewModel.BeginSlideDrag();
+        DragWithin(viewModel.Slides, from: 0, to: 3);
+        DragWithin(viewModel.Slides, from: 0, to: 3);
+        viewModel.EndSlideDrag();
+        Assert.Equal(["c", "d", "a", "b"], SourcePaths(viewModel));
+
+        viewModel.BeginSlideDrag();
+        DragWithin(viewModel.Slides, from: 0, to: 3);
+        DragWithin(viewModel.Slides, from: 0, to: 3);
+        viewModel.EndSlideDrag();
+        Assert.Equal(["a", "b", "c", "d"], SourcePaths(viewModel));
+
+        viewModel.Undo();
+        Assert.Equal(["c", "d", "a", "b"], SourcePaths(viewModel));
+
+        viewModel.Undo();
+        Assert.Equal(["a", "b", "c", "d"], SourcePaths(viewModel));
+    }
+
+    // The one-step-per-drag guard applies only between BeginSlideDrag and EndSlideDrag; a Remove
+    // after it must still record its own step, every time.
+    [Fact]
+    public void SlideRemovesOutsideADrag_EachRecordAStep()
+    {
+        MainViewModel viewModel = CreateViewModelWithSlides("a", "b", "c");
+        viewModel.BeginSlideDrag();
+        DragWithin(viewModel.Slides, from: 0, to: 2);
+        viewModel.EndSlideDrag();
+        Assert.Equal(["b", "c", "a"], SourcePaths(viewModel));
+
+        DragWithin(viewModel.Slides, from: 0, to: 2);
+        DragWithin(viewModel.Slides, from: 0, to: 2);
+        Assert.Equal(["a", "b", "c"], SourcePaths(viewModel));
+
+        viewModel.Undo();
+        Assert.Equal(["c", "a", "b"], SourcePaths(viewModel));
+
+        viewModel.Undo();
+        Assert.Equal(["b", "c", "a"], SourcePaths(viewModel));
+
+        viewModel.Undo();
+        Assert.Equal(["a", "b", "c"], SourcePaths(viewModel));
+    }
+
     [Fact]
     public void AudioTrackDrag_AfterAnotherChange_IsItsOwnUndoStep()
     {

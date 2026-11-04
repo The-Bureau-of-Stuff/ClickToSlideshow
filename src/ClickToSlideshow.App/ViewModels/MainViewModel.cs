@@ -40,7 +40,8 @@ public partial class MainViewModel : ObservableObject
     // this VM didn't initiate itself.
     private bool _suppressCollectionTracking;
 
-    // Set by the first Remove of a slide drag; see BeginSlideDrag.
+    // Between BeginSlideDrag and EndSlideDrag; _slideDragStepRecorded is set only while this is.
+    private bool _slideDragInProgress;
     private bool _slideDragStepRecorded;
 
     public MainViewModel(DispatcherQueue dispatcherQueue)
@@ -643,9 +644,18 @@ public partial class MainViewModel : ObservableObject
     // so only the first Remove of a drag may record a step. MainWindow calls these from the grid's
     // DragItemsStarting and DragItemsCompleted, which the grid does raise; the track list needs
     // neither, since its SelectionMode="None" drags one track at a time.
-    public void BeginSlideDrag() => _slideDragStepRecorded = false;
+    // Outside a Begin/End pair, every Remove records its own step.
+    public void BeginSlideDrag()
+    {
+        _slideDragInProgress = true;
+        _slideDragStepRecorded = false;
+    }
 
-    public void EndSlideDrag() => _slideDragStepRecorded = false;
+    public void EndSlideDrag()
+    {
+        _slideDragInProgress = false;
+        _slideDragStepRecorded = false;
+    }
 
     // A tile's duration box and transition menu: one undo step per committed change, however many
     // slides it covers. A slide that already has the value records nothing, which also keeps the
@@ -1142,7 +1152,7 @@ public partial class MainViewModel : ObservableObject
 
         if (!_slideDragStepRecorded)
         {
-            _slideDragStepRecorded = RecordDragStep(Slides, e, RenumberSlides);
+            _slideDragStepRecorded = RecordDragStep(Slides, e, RenumberSlides) && _slideDragInProgress;
         }
         RenumberSlides();
     }
