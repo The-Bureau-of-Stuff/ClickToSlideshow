@@ -294,7 +294,7 @@ Now specified in `spec.md` rather than open:
   joined by line breaks. The section headers keep their small + buttons rather than the shared
   round add button, by Gavin's choice. Drops from File Explorer reuse the shell extension's
   rules (`ExpandedSelection.Of` mirrors `ExplorerCommand.cpp`'s `Invoke`/`ExpandFolder`) so the
-  two routes can't disagree; a dragged item with no path on disk (a phone over MTP) is listed as
+  two routes can't disagree; a dragged item with no path on disk is listed as
   skipped by name rather than added as a slide that could never load. Choose folder… and the
   dev folder launch still leave unsupported files out without listing them, as before.
 - **PPTX save progress (2026-11-02, 1.0.2)** — the PPTX writer takes the same

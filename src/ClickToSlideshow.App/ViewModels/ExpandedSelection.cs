@@ -13,8 +13,8 @@ public sealed record ExpandedSelection(
     // the menu agree (app-conventions.md → Add button): a folder gives the supported files
     // directly inside it and its other files are skipped, subfolders are ignored rather than
     // listed, and a folder with nothing usable directly inside is skipped by its own name.
-    // A photo or music file that isn't on disk, such as a phone's photo dragged over MTP (no path,
-    // so the caller passes its name), is unreadable rather than unsupported. Repeats are kept:
+    // A photo or music file that isn't on disk (no path, so the caller passes its name) is
+    // unreadable rather than unsupported. Repeats are kept:
     // Slideshow is the family's one app that allows them.
     public static ExpandedSelection Of(IEnumerable<string> paths)
     {

@@ -116,6 +116,7 @@ public sealed partial class MainWindow : Window
         // Editor only: PlayerWindow gets no F1, so a playing show is never interrupted (decided
         // 2026-10-28).
         HelpKey.Attach(RootGrid, ShowHelp);
+        AttachUndoKey();
 
         AppSettingsData settings = AppSettings.Load();
         ZoomSlider.Value = settings.ZoomValue;
@@ -169,6 +170,34 @@ public sealed partial class MainWindow : Window
     }
 
     private void UndoButton_Click(object sender, RoutedEventArgs e) => ViewModel.Undo();
+
+    // On the root rather than in SlidesGridView_KeyDown, where it only worked while a slide had
+    // focus. HelpKey has already hidden the root's accelerator tooltips.
+    private void AttachUndoKey()
+    {
+        var accelerator = new KeyboardAccelerator { Key = VirtualKey.Z, Modifiers = VirtualKeyModifiers.Control };
+        accelerator.Invoked += UndoAccelerator_Invoked;
+        RootGrid.KeyboardAccelerators.Add(accelerator);
+    }
+
+    // A text box (the duration boxes are NumberBoxes, which hold one) keeps Ctrl+Z for its own
+    // text: leaving Handled false lets the key go on to it.
+    private void UndoAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox)
+        {
+            return;
+        }
+
+        args.Handled = true;
+        ViewModel.Undo();
+    }
+
+    private void SlidesGridView_DragItemsStarting(object sender, DragItemsStartingEventArgs e) => ViewModel.BeginSlideDrag();
+
+    private void AudioTracksListView_DragItemsStarting(object sender, DragItemsStartingEventArgs e) => ViewModel.BeginAudioTrackDrag();
+
+    private void List_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args) => ViewModel.EndDrag();
 
     private void PlayButton_Click(object sender, RoutedEventArgs e)
     {
@@ -255,7 +284,7 @@ public sealed partial class MainWindow : Window
     // the rating prompt, or the error.
     private async Task SaveWithProgressAsync(StorageFile file, Func<IProgress<RenderProgress>, CancellationToken, Task> render)
     {
-        _isSaving = true;
+        SetSaving(true);
         Messages.Close(MessageKeys.Saved);
         SaveProgressPanel.Visibility = Visibility.Visible;
         ShowSaveProgress(new RenderProgress(RenderPhase.Frames, 0));
@@ -285,13 +314,23 @@ public sealed partial class MainWindow : Window
             SaveProgressPanel.Visibility = Visibility.Collapsed;
             _saveCts.Dispose();
             _saveCts = null;
-            _isSaving = false;
+            SetSaving(false);
         }
 
         if (saved)
         {
             await OfferRatingIfSessionCleanAsync();
         }
+    }
+
+    // Only Save and Open: the render works on a snapshot taken as it starts
+    // (MainViewModel.CreatePlaybackSnapshot/CreateSaveSnapshot), so editing the slides, music or
+    // options meanwhile can't change the file being written.
+    private void SetSaving(bool saving)
+    {
+        _isSaving = saving;
+        SaveButton.IsEnabled = !saving;
+        OpenButton.IsEnabled = !saving;
     }
 
     // The success row carries Open and Show in folder (app-conventions.md → Message bar).
@@ -765,8 +804,9 @@ public sealed partial class MainWindow : Window
     }
 
     // The data is read before the deferral completes, as the drag source may let it go after. An
-    // item with no path on disk (a phone's photo over MTP) is passed by its name, so it is listed
-    // as unreadable rather than vanishing.
+    // item with no path on disk is passed by its name, so it is listed as unreadable rather than
+    // vanishing. Not a phone's photo through Phone Link: that arrives with a path and adds
+    // normally (Gavin, 2026-11-04).
     private async void ContentGrid_Drop(object sender, DragEventArgs e)
     {
         if (!e.DataView.Contains(StandardDataFormats.StorageItems))
@@ -917,11 +957,6 @@ public sealed partial class MainWindow : Window
 
             case VirtualKey.Delete:
                 ViewModel.RemoveSelected(selected);
-                e.Handled = true;
-                break;
-
-            case VirtualKey.Z when ctrl:
-                ViewModel.Undo();
                 e.Handled = true;
                 break;
 

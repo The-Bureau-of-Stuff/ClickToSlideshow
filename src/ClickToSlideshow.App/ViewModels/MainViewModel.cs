@@ -36,9 +36,14 @@ public partial class MainViewModel : ObservableObject
 
     // Set around every programmatic Slides/AudioTracks mutation that already records its own undo
     // entry, so the CollectionChanged handlers below don't double-record it. Left false only while
-    // the grid's own drag-reorder is mutating Slides directly — that's the one case this VM didn't
-    // initiate itself.
+    // a list's own drag-reorder is mutating Slides or AudioTracks directly — that's the one case
+    // this VM didn't initiate itself.
     private bool _suppressCollectionTracking;
+
+    // Restores the order a drag-reorder started from. Taken when the drag starts because the lists
+    // reorder by Remove then Insert, never Move, and a multi-item drag is several of those pairs:
+    // only the order before the first of them can undo the whole drag as one step.
+    private Action? _restoreOrderBeforeDrag;
 
     public MainViewModel(DispatcherQueue dispatcherQueue)
     {
@@ -544,7 +549,7 @@ public partial class MainViewModel : ObservableObject
     // per moved item.
     private void ApplyOrder(List<SlideItem> newOrder)
     {
-        List<SlideItem> previous = Slides.ToList();
+        Action restorePrevious = CaptureOrder(Slides, RenumberSlides);
 
         _suppressCollectionTracking = true;
         Slides.Clear();
@@ -555,17 +560,42 @@ public partial class MainViewModel : ObservableObject
         _suppressCollectionTracking = false;
         RenumberSlides();
 
-        _undoStack.Push(() =>
+        _undoStack.Push(restorePrevious);
+    }
+
+    // Returns an action that puts items back in the order they are in now.
+    private Action CaptureOrder<T>(ObservableCollection<T> items, Action renumber)
+    {
+        List<T> order = items.ToList();
+        return () =>
         {
             _suppressCollectionTracking = true;
-            Slides.Clear();
-            foreach (SlideItem item in previous)
+            items.Clear();
+            foreach (T item in order)
             {
-                Slides.Add(item);
+                items.Add(item);
             }
             _suppressCollectionTracking = false;
-            RenumberSlides();
-        });
+            renumber();
+        };
+    }
+
+    // Called by MainWindow from each list's DragItemsStarting and DragItemsCompleted. The undo
+    // step is recorded by the drag's first change (RecordDragStep), so a drag dropped back where
+    // it started records nothing.
+    public void BeginSlideDrag() => _restoreOrderBeforeDrag = CaptureOrder(Slides, RenumberSlides);
+
+    public void BeginAudioTrackDrag() => _restoreOrderBeforeDrag = CaptureOrder(AudioTracks, RenumberAudioTracks);
+
+    public void EndDrag() => _restoreOrderBeforeDrag = null;
+
+    private void RecordDragStep()
+    {
+        if (_restoreOrderBeforeDrag is not null)
+        {
+            _undoStack.Push(_restoreOrderBeforeDrag);
+            _restoreOrderBeforeDrag = null;
+        }
     }
 
     public void RotateSelected(IReadOnlyList<SlideItem> selected, bool clockwise)
@@ -1005,20 +1035,8 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        // GridView's own drag-reorder mutated Slides directly — record the inverse ourselves.
-        if (e.Action == NotifyCollectionChangedAction.Move)
-        {
-            int oldIndex = e.OldStartingIndex;
-            int newIndex = e.NewStartingIndex;
-            _undoStack.Push(() =>
-            {
-                _suppressCollectionTracking = true;
-                Slides.Move(newIndex, oldIndex);
-                _suppressCollectionTracking = false;
-                RenumberSlides();
-            });
-        }
-
+        // GridView's own drag-reorder mutated Slides directly.
+        RecordDragStep();
         RenumberSlides();
     }
 
@@ -1029,19 +1047,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (e.Action == NotifyCollectionChangedAction.Move)
-        {
-            int oldIndex = e.OldStartingIndex;
-            int newIndex = e.NewStartingIndex;
-            _undoStack.Push(() =>
-            {
-                _suppressCollectionTracking = true;
-                AudioTracks.Move(newIndex, oldIndex);
-                _suppressCollectionTracking = false;
-                RenumberAudioTracks();
-            });
-        }
-
+        RecordDragStep();
         RenumberAudioTracks();
     }
 

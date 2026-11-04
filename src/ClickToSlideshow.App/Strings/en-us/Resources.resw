@@ -129,7 +129,7 @@ If Windows is missing the extension for that kind of photo (HEIC, WebP or camera
 
 Remove any slide that can't load before you play or save the show.
 
-Some files are skipped instead of added, and a message at the bottom of the window lists them. That happens when you choose Create slideshow on, or drag onto the window, a selection or folder holding files ClickTo: Slideshow can't use, such as GIFs, documents or videos. A folder with no photos or music directly inside it is skipped by its own name; folders inside it are left alone. It also happens when a music file can't be read, when a reopened project's music can't be found, and when a dragged photo can't be read, such as one dragged straight from a phone (copy it to the PC first, then drag it in).
+Some files are skipped instead of added, and a message at the bottom of the window lists them. That happens when you choose Create slideshow on, or drag onto the window, a selection or folder holding files ClickTo: Slideshow can't use, such as GIFs, documents or videos. A folder with no photos or music directly inside it is skipped by its own name; folders inside it are left alone. It also happens when a music file can't be read, when a reopened project's music can't be found, and when a dragged photo can't be read.
 
 The same photo or music file can be added more than once, for example to open and close the show with the same picture, so nothing is skipped for being there already.
 
@@ -215,6 +215,8 @@ Video (MP4): a video that plays almost anywhere, with the transitions and music 
 
 PowerPoint (PPTX): a presentation with one slide per photo that moves on by itself, with the same transitions and the music as one soundtrack. Each slide's notes give the photo's file name and date taken. The photos and music are copied into the file, so it plays on another PC. The same bar shows how far it has got, "Adding music" first if the show has any, then "Rendering slides", with a Cancel button that also leaves no half-made file.
 
+While a video or PowerPoint is saving, Save and Open are turned off until it finishes or you cancel. You can carry on arranging slides and music: the file being saved is made from the show as it was when you started saving.
+
 Project (JSON): a small file that remembers your slides, their order and times, transitions, music and options, so you can carry on later. It holds no photos or music, only where they are. See Reopening a project.
 
 When it's done, a Saved message appears at the bottom of the window with buttons to open the file or show it in its folder.
@@ -241,6 +243,7 @@ Before you share a PowerPoint, remember its slide notes hold each photo's file n
   <data name="HelpKeyboardShortcutsTitle" xml:space="preserve"><value>Keyboard shortcuts</value></data>
   <data name="HelpKeyboardShortcutsBody" xml:space="preserve"><value>In the editor
 F1 | Open Help
+Ctrl+Z | Undo
 
 With a slide selected in the grid
 Ctrl+A | Select all slides
@@ -248,7 +251,6 @@ Ctrl+← / Ctrl+→ | Move the selected slides earlier or later
 R | Rotate clockwise
 Shift+R | Rotate anticlockwise
 Delete | Remove the selected slides
-Ctrl+Z | Undo
 
 In the slide preview (double-click a slide to open it)
 ← / → | Previous or next slide
@@ -369,7 +371,7 @@ Esc | Close Help</value></data>
   </data>
   <data name="UnreadableFilesOne" xml:space="preserve">
     <value>Skipped {0}: it can't be read</value>
-    <comment>{0} = the file name — a dropped photo or music file that isn't on disk, such as one dragged from a phone</comment>
+    <comment>{0} = the file name — a dropped photo or music file that has no path on disk</comment>
   </data>
   <data name="UnreadableFilesMany" xml:space="preserve">
     <value>{0} files skipped because they can't be read: {1}</value>

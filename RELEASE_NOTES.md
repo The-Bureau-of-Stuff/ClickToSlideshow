@@ -34,6 +34,12 @@
 - **Original resolution now works.** Saving a video or PowerPoint with Resolution set to
   Original used to fail with an error. It now uses the size of your largest photo (up to what
   video players accept), and every photo fits or fills that frame.
+- **Ctrl+Z.** Ctrl+Z only undid anything while a slide in the grid had focus. It now undoes
+  wherever you are in the window, the same as the Undo button.
+- **Undo a drag.** Dragging a slide or a music track into a new place couldn't be undone. Undo
+  now puts it back, one drag at a time, however many items you dragged together.
+- **Save and Open while saving.** While a video or PowerPoint is saving, Save and Open are now
+  turned off until it finishes or you cancel. Before, Save looked ready but did nothing.
 - **Missing-extension advice.** When a photo needs a Microsoft Store extension, its message used
   to say to "reload this file", which the app has no way to do. It now says to remove the slide
   and add the photo again.
