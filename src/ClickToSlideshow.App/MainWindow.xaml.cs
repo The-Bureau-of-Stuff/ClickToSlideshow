@@ -34,13 +34,6 @@ public sealed partial class MainWindow : Window
     private SlideItem? _previewItem;
     private CancellationTokenSource? _saveCts;
 
-    // Looks redundant with _saveCts (both guard "a save is in progress"), but isn't: _saveCts is
-    // only assigned after SaveVideo_Click's own file picker returns, and SaveProjectJson_Click
-    // never creates one at all. _isSaving is what blocks a Save→Video click from starting a real
-    // export while a Save→Project picker (or the other way around) is still open — a gap
-    // `_saveCts is not null` alone wouldn't cover.
-    private bool _isSaving;
-
     public MainWindow(string? folderPath)
     {
         ViewModel = InitializeCommon();
@@ -201,7 +194,7 @@ public sealed partial class MainWindow : Window
 
     private void PlayButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.Slides.Count == 0)
+        if (ViewModel.Slides.Count == 0 || !ViewModel.CanEdit)
         {
             return;
         }
@@ -254,7 +247,7 @@ public sealed partial class MainWindow : Window
 
     private async Task SaveVideoAsync()
     {
-        if (ViewModel.Slides.Count == 0 || _isSaving)
+        if (ViewModel.Slides.Count == 0 || !ViewModel.CanEdit)
         {
             return;
         }
@@ -268,7 +261,7 @@ public sealed partial class MainWindow : Window
 
     private async void SavePptx_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.Slides.Count == 0 || _isSaving)
+        if (ViewModel.Slides.Count == 0 || !ViewModel.CanEdit)
         {
             return;
         }
@@ -284,7 +277,6 @@ public sealed partial class MainWindow : Window
     // the rating prompt, or the error.
     private async Task SaveWithProgressAsync(StorageFile file, Func<IProgress<RenderProgress>, CancellationToken, Task> render)
     {
-        SetSaving(true);
         Messages.Close(MessageKeys.Saved);
         SaveProgressPanel.Visibility = Visibility.Visible;
         ShowSaveProgress(new RenderProgress(RenderPhase.Frames, 0));
@@ -295,7 +287,7 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            await render(progress, _saveCts.Token);
+            await ViewModel.SaveLockedAsync(() => render(progress, _saveCts.Token));
             ShowSaved(file);
             saved = true;
         }
@@ -314,23 +306,12 @@ public sealed partial class MainWindow : Window
             SaveProgressPanel.Visibility = Visibility.Collapsed;
             _saveCts.Dispose();
             _saveCts = null;
-            SetSaving(false);
         }
 
         if (saved)
         {
             await OfferRatingIfSessionCleanAsync();
         }
-    }
-
-    // Only Save and Open: the render works on a snapshot taken as it starts
-    // (MainViewModel.CreatePlaybackSnapshot/CreateSaveSnapshot), so editing the slides, music or
-    // options meanwhile can't change the file being written.
-    private void SetSaving(bool saving)
-    {
-        _isSaving = saving;
-        SaveButton.IsEnabled = !saving;
-        OpenButton.IsEnabled = !saving;
     }
 
     // The success row carries Open and Show in folder (app-conventions.md → Message bar).
@@ -373,7 +354,7 @@ public sealed partial class MainWindow : Window
 
     private void SaveProjectJson_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.Slides.Count == 0 || _isSaving)
+        if (ViewModel.Slides.Count == 0 || !ViewModel.CanEdit)
         {
             return;
         }
@@ -792,11 +773,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // Only a drag carrying files or folders is taken. The grid's and audio list's own reorder
-    // drags carry none, so they are left to the lists and keep working.
+    // Only a drag carrying files or folders is taken, and none while a save runs. The grid's and
+    // audio list's own reorder drags carry none, so they are left to the lists and keep working.
     private void ContentGrid_DragOver(object sender, DragEventArgs e)
     {
-        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        if (ViewModel.CanEdit && e.DataView.Contains(StandardDataFormats.StorageItems))
         {
             e.AcceptedOperation = DataPackageOperation.Copy;
             e.DragUIOverride.Caption = ResourceLoader.GetString("DropCaption");
@@ -809,7 +790,7 @@ public sealed partial class MainWindow : Window
     // normally (Gavin, 2026-11-04).
     private async void ContentGrid_Drop(object sender, DragEventArgs e)
     {
-        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+        if (!ViewModel.CanEdit || !e.DataView.Contains(StandardDataFormats.StorageItems))
         {
             return;
         }

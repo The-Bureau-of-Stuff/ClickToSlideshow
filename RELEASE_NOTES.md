@@ -38,8 +38,9 @@
   wherever you are in the window, the same as the Undo button.
 - **Undo a drag.** Dragging a slide or a music track into a new place couldn't be undone. Undo
   now puts it back, one drag at a time, however many items you dragged together.
-- **Save and Open while saving.** While a video or PowerPoint is saving, Save and Open are now
-  turned off until it finishes or you cancel. Before, Save looked ready but did nothing.
+- **Editing while saving.** While a video or PowerPoint is saving, the show can no longer be
+  changed: editing, Undo, the options, Open, Save and Play are turned off until the save
+  finishes or you cancel it. Before, they all looked ready, and Save did nothing.
 - **Missing-extension advice.** When a photo needs a Microsoft Store extension, its message used
   to say to "reload this file", which the app has no way to do. It now says to remove the slide
   and add the photo again.

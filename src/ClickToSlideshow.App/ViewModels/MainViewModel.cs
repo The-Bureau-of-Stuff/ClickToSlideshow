@@ -69,6 +69,29 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLoading;
 
+    // Editing is locked for the whole of a video or PowerPoint save, as in Img2PDF (Gavin,
+    // 2026-11-04): the controls bind to CanEdit, and the edit methods below return early while it
+    // is false, so a key or drop that reaches them changes nothing either.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
+    private bool _isSaving;
+
+    public bool CanEdit => !IsSaving;
+
+    // Unlocks editing however the save ends; a cancellation or failure still reaches the caller.
+    public async Task SaveLockedAsync(Func<Task> save)
+    {
+        IsSaving = true;
+        try
+        {
+            await save();
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
     // The message bar is a control in MainWindow, so the view model says what it should show
     // through these rather than holding the bar itself.
     public event Action<Message>? MessageShown;
@@ -281,6 +304,11 @@ public partial class MainViewModel : ObservableObject
     // dispatched by extension since both reconstruct the same SlideshowProject shape.
     internal async Task LoadProjectAsync(string projectPath)
     {
+        if (!CanEdit)
+        {
+            return;
+        }
+
         IsLoading = true;
         ClosePreviousReports();
         try
@@ -367,6 +395,11 @@ public partial class MainViewModel : ObservableObject
 
     public async Task LoadFolderAsync(string folderPath)
     {
+        if (!CanEdit)
+        {
+            return;
+        }
+
         FolderPath = folderPath;
         ClosePreviousReports();
 
@@ -527,6 +560,11 @@ public partial class MainViewModel : ObservableObject
 
     public void ApplySort(SortOrder order)
     {
+        if (!CanEdit)
+        {
+            return;
+        }
+
         CurrentSortOrder = order;
         ApplyOrder(ComputeSortedOrder(order));
     }
@@ -542,7 +580,13 @@ public partial class MainViewModel : ObservableObject
         return ordered.ToList();
     }
 
-    public void ReverseOrder() => ApplyOrder(Slides.Reverse().ToList());
+    public void ReverseOrder()
+    {
+        if (CanEdit)
+        {
+            ApplyOrder(Slides.Reverse().ToList());
+        }
+    }
 
     // Shared by ApplySort/ReverseOrder — same pattern as RemoveSelected/MoveSelected: clear and
     // re-add under _suppressCollectionTracking so the whole reorder is one undo step, not one
@@ -600,7 +644,7 @@ public partial class MainViewModel : ObservableObject
 
     public void RotateSelected(IReadOnlyList<SlideItem> selected, bool clockwise)
     {
-        if (selected.Count == 0)
+        if (selected.Count == 0 || !CanEdit)
         {
             return;
         }
@@ -629,6 +673,11 @@ public partial class MainViewModel : ObservableObject
 
     public void RemoveSelected(IReadOnlyList<SlideItem> selected)
     {
+        if (!CanEdit)
+        {
+            return;
+        }
+
         List<(SlideItem Item, int Index)> removed = selected
             .Select(item => (Item: item, Index: Slides.IndexOf(item)))
             .Where(x => x.Index >= 0)
@@ -664,7 +713,7 @@ public partial class MainViewModel : ObservableObject
     // the boundary in that direction, the whole move is a no-op rather than partially shifting.
     public void MoveSelected(IReadOnlyList<SlideItem> selected, int delta)
     {
-        if (delta is not (-1 or 1))
+        if (delta is not (-1 or 1) || !CanEdit)
         {
             return;
         }
@@ -720,6 +769,11 @@ public partial class MainViewModel : ObservableObject
     // The + beside SLIDES (brief §3.10). Its picker only offers photos, so a skip here is rare.
     public Task AddImagesAsync(IReadOnlyList<string> paths)
     {
+        if (!CanEdit)
+        {
+            return Task.CompletedTask;
+        }
+
         ClosePreviousReports();
         ReportSkipped(paths.Where(p => !SupportedFiles.IsImage(p)).Select(Path.GetFileName).ToList()!, MessageKeys.SkippedFiles, "SkippedFiles");
         return AppendAsync(paths.Where(SupportedFiles.IsImage).ToList(), []);
@@ -728,6 +782,11 @@ public partial class MainViewModel : ObservableObject
     // The + beside AUDIO.
     public Task AddAudioTracksAsync(IReadOnlyList<string> paths)
     {
+        if (!CanEdit)
+        {
+            return Task.CompletedTask;
+        }
+
         ClosePreviousReports();
         ReportSkipped(paths.Where(p => !SupportedFiles.IsAudio(p)).Select(Path.GetFileName).ToList()!, MessageKeys.SkippedFiles, "SkippedFiles");
         return AppendAsync([], paths.Where(SupportedFiles.IsAudio).ToList());
@@ -737,6 +796,11 @@ public partial class MainViewModel : ObservableObject
     // right-click menu, since the order Explorer hands over is just the order they were clicked.
     public Task AddDroppedAsync(IReadOnlyList<string> droppedPaths)
     {
+        if (!CanEdit)
+        {
+            return Task.CompletedTask;
+        }
+
         ExpandedSelection selection = ExpandedSelection.Of(droppedPaths);
         ClosePreviousReports();
         ReportSkipped(selection.SkippedNames, MessageKeys.SkippedFiles, "SkippedFiles");
@@ -806,7 +870,7 @@ public partial class MainViewModel : ObservableObject
     public void RemoveAudioTrack(AudioTrackItem item)
     {
         int index = AudioTracks.IndexOf(item);
-        if (index < 0)
+        if (index < 0 || !CanEdit)
         {
             return;
         }
@@ -1022,7 +1086,7 @@ public partial class MainViewModel : ObservableObject
 
     public void Undo()
     {
-        if (_undoStack.TryPop(out Action? action))
+        if (CanEdit && _undoStack.TryPop(out Action? action))
         {
             action?.Invoke();
         }

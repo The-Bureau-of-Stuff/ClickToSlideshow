@@ -215,7 +215,7 @@ Video (MP4): a video that plays almost anywhere, with the transitions and music 
 
 PowerPoint (PPTX): a presentation with one slide per photo that moves on by itself, with the same transitions and the music as one soundtrack. Each slide's notes give the photo's file name and date taken. The photos and music are copied into the file, so it plays on another PC. The same bar shows how far it has got, "Adding music" first if the show has any, then "Rendering slides", with a Cancel button that also leaves no half-made file.
 
-While a video or PowerPoint is saving, Save and Open are turned off until it finishes or you cancel. You can carry on arranging slides and music: the file being saved is made from the show as it was when you started saving.
+While a video or PowerPoint is saving, the show can't be changed: adding, removing, moving and sorting slides and music, Undo, the options, Open and Save are all turned off, and so is Play. Everything comes back when the save finishes, fails or you cancel it. You can still scroll and zoom the slides.
 
 Project (JSON): a small file that remembers your slides, their order and times, transitions, music and options, so you can carry on later. It holds no photos or music, only where they are. See Reopening a project.
 

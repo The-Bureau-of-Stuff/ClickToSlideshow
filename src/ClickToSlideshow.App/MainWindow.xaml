@@ -44,19 +44,24 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                     <TextBlock x:Uid="ZoomLabel" VerticalAlignment="Center"/>
                     <Slider x:Name="ZoomSlider" Minimum="120" Maximum="400" Value="200" Width="200"/>
+                    <!-- Every control that changes the show or its output binds IsEnabled to
+                         CanEdit, which is false while a video or PowerPoint saves (MainViewModel.IsSaving).
+                         Controls inside the item templates reach it through RootGrid's DataContext. -->
                     <Button
-                        x:Name="OpenButton"
                         x:Uid="OpenButton"
+                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                         Click="OpenButton_Click"
                         Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
                         BorderBrush="{ThemeResource AppToolbarButtonBorderBrush}"/>
                     <Button
                         x:Uid="UndoButton"
+                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                         Click="UndoButton_Click"
                         Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
                         BorderBrush="{ThemeResource AppToolbarButtonBorderBrush}"/>
                     <SplitButton
                         x:Uid="SortButton"
+                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                         Click="SortButton_Click"
                         Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
                         BorderBrush="{ThemeResource AppToolbarButtonBorderBrush}">
@@ -77,7 +82,7 @@
                         VerticalAlignment="Center"
                         Text="{Binding Slides.Count, Converter={StaticResource SlideCount}}"/>
 
-                    <!-- Primary actions (spec §4.3). No IsEnabled binding on either: the
+                    <!-- Primary actions (spec §4.3). IsEnabled follows only CanEdit: the
                          empty-project no-op is handled in each click handler itself, because
                          x:Bind + Converter doesn't compile when the code-behind root is a Window
                          (not FrameworkElement), a WinUI-desktop limitation confirmed in the
@@ -85,6 +90,7 @@
                          same reason. -->
                     <Button
                         x:Uid="PlayButton"
+                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                         Click="PlayButton_Click"
                         Style="{StaticResource AccentButtonStyle}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -93,8 +99,8 @@
                         </StackPanel>
                     </Button>
                     <SplitButton
-                        x:Name="SaveButton"
                         x:Uid="SaveButton"
+                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                         Click="SaveButton_Click"
                         Background="{ThemeResource AppToolbarButtonBackgroundBrush}"
                         BorderBrush="{ThemeResource AppToolbarButtonBorderBrush}">
@@ -151,6 +157,7 @@
                             <TextBlock x:Uid="DefaultDurationLabel"/>
                             <NumberBox
                                 x:Name="DefaultSlideMsNumberBox"
+                                IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                 Value="{x:Bind ViewModel.DefaultSlideMs, Mode=OneWay}"
                                 ValueChanged="DefaultSlideMsNumberBox_ValueChanged"
                                 Minimum="100"
@@ -160,7 +167,7 @@
                         </StackPanel>
                         <StackPanel Spacing="4">
                             <TextBlock x:Uid="TransitionKindLabel"/>
-                            <ComboBox x:Name="TransitionKindCombo" SelectedIndex="0" SelectionChanged="TransitionKindCombo_SelectionChanged">
+                            <ComboBox x:Name="TransitionKindCombo" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" SelectedIndex="0" SelectionChanged="TransitionKindCombo_SelectionChanged">
                                 <ComboBoxItem x:Uid="TransitionCrossfadeItem" Tag="Crossfade"/>
                                 <ComboBoxItem x:Uid="TransitionCutItem" Tag="Cut"/>
                                 <ComboBoxItem x:Uid="TransitionFadeThroughBlackItem" Tag="FadeThroughBlack"/>
@@ -174,6 +181,7 @@
                             <TextBlock x:Uid="TransitionDurationLabel"/>
                             <NumberBox
                                 x:Name="TransitionMsNumberBox"
+                                IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                 Value="{x:Bind ViewModel.TransitionMs, Mode=OneWay}"
                                 ValueChanged="TransitionMsNumberBox_ValueChanged"
                                 Minimum="0"
@@ -183,7 +191,7 @@
                         </StackPanel>
                         <StackPanel Spacing="4">
                             <TextBlock x:Uid="ResolutionLabel"/>
-                            <ComboBox x:Name="ResolutionCombo" SelectedIndex="0" SelectionChanged="ResolutionCombo_SelectionChanged">
+                            <ComboBox x:Name="ResolutionCombo" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" SelectedIndex="0" SelectionChanged="ResolutionCombo_SelectionChanged">
                                 <ComboBoxItem x:Uid="Resolution1080pItem" Tag="HD1080p"/>
                                 <ComboBoxItem x:Uid="Resolution2160pItem" Tag="UHD2160p"/>
                                 <ComboBoxItem x:Uid="ResolutionOriginalItem" Tag="Original"/>
@@ -191,7 +199,7 @@
                         </StackPanel>
                         <StackPanel Spacing="4">
                             <TextBlock x:Uid="FitModeLabel"/>
-                            <ComboBox x:Name="FitModeCombo" SelectedIndex="0" SelectionChanged="FitModeCombo_SelectionChanged">
+                            <ComboBox x:Name="FitModeCombo" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" SelectedIndex="0" SelectionChanged="FitModeCombo_SelectionChanged">
                                 <ComboBoxItem x:Uid="FitModeFitItem" Tag="Fit"/>
                                 <ComboBoxItem x:Uid="FitModeFillItem" Tag="Fill"/>
                             </ComboBox>
@@ -213,17 +221,17 @@
                         <StackPanel Spacing="4">
                             <TextBlock x:Uid="BackgroundColorLabel"/>
                             <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                <Button x:Uid="BackgroundColorSwatchBlack" Tag="#FF000000" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="BackgroundColorSwatchWhite" Tag="#FFFFFFFF" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="BackgroundColorSwatchGray" Tag="#FF808080" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="BackgroundColorSwatchRed" Tag="#FFE81123" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="BackgroundColorSwatchOrange" Tag="#FFF7630C" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="BackgroundColorSwatchYellow" Tag="#FFFFD400" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="BackgroundColorSwatchGreen" Tag="#FF107C10" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="BackgroundColorSwatchTeal" Tag="#FF00B7C3" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="BackgroundColorSwatchBlue" Tag="#FF0078D4" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="BackgroundColorSwatchPurple" Tag="#FF881798" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
-                                <Button x:Uid="MoreColorsButton" Background="Transparent" Style="{StaticResource BackgroundColorSwatchButtonStyle}">
+                                <Button x:Uid="BackgroundColorSwatchBlack" Tag="#FF000000" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchWhite" Tag="#FFFFFFFF" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchGray" Tag="#FF808080" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchRed" Tag="#FFE81123" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchOrange" Tag="#FFF7630C" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchYellow" Tag="#FFFFD400" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchGreen" Tag="#FF107C10" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchTeal" Tag="#FF00B7C3" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchBlue" Tag="#FF0078D4" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="BackgroundColorSwatchPurple" Tag="#FF881798" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Loaded="BackgroundColorSwatch_Loaded" Click="BackgroundColorSwatch_Click" Style="{StaticResource BackgroundColorSwatchButtonStyle}"/>
+                                <Button x:Uid="MoreColorsButton" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Background="Transparent" Style="{StaticResource BackgroundColorSwatchButtonStyle}">
                                     <FontIcon Glyph="&#xE712;" FontSize="12"/>
                                     <Button.Flyout>
                                         <Flyout Placement="Bottom">
@@ -282,6 +290,7 @@
                             <Rectangle Grid.Column="2" Height="1" Fill="{ThemeResource AppPanelBorderBrush}" Margin="12,0" VerticalAlignment="Center"/>
                             <Button
                                 x:Uid="AddSlidesButton"
+                                IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                 Grid.Column="3"
                                 Click="AddImagesButton_Click"
                                 Style="{StaticResource AddSectionButtonStyle}">
@@ -302,10 +311,12 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                                     <Button
                                         x:Uid="ChooseFilesButton"
+                                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                         Click="ChooseFilesButton_Click"
                                         Style="{StaticResource AccentButtonStyle}"/>
                                     <Button
                                         x:Uid="ChooseFolderButton"
+                                        IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                         Click="ChooseFolderButton_Click"/>
                                 </StackPanel>
                             </StackPanel>
@@ -317,9 +328,9 @@
                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                 ScrollViewer.VerticalScrollMode="Disabled"
                                 ItemsSource="{x:Bind ViewModel.Slides}"
-                                CanReorderItems="True"
+                                CanReorderItems="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                 AllowDrop="True"
-                                CanDragItems="True"
+                                CanDragItems="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                 SelectionMode="Extended"
                                 IsItemClickEnabled="False"
                                 Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
@@ -506,10 +517,10 @@
                                                 <Button x:Uid="PreviewSlideButton" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="PreviewButton_Click">
                                                     <FontIcon Glyph="&#xE71E;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
                                                 </Button>
-                                                <Button x:Uid="TileRotateButton" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="RotateButton_Click">
+                                                <Button x:Uid="TileRotateButton" IsEnabled="{Binding ElementName=RootGrid, Path=DataContext.CanEdit}" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="RotateButton_Click">
                                                     <FontIcon Glyph="&#xE7AD;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
                                                 </Button>
-                                                <Button x:Uid="TileSetDurationButton" Style="{StaticResource IconButtonStyle}">
+                                                <Button x:Uid="TileSetDurationButton" IsEnabled="{Binding ElementName=RootGrid, Path=DataContext.CanEdit}" Style="{StaticResource IconButtonStyle}">
                                                     <FontIcon Glyph="&#xE916;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
                                                     <Button.Flyout>
                                                         <Flyout>
@@ -530,7 +541,7 @@
                                                      set — it's just a spare slot on MenuFlyoutItem, since a
                                                      flyout in a DataTemplate can't reach the tile's
                                                      DataContext). No CommandParameter = project default. -->
-                                                <Button x:Uid="TileSetTransitionButton" Style="{StaticResource IconButtonStyle}">
+                                                <Button x:Uid="TileSetTransitionButton" IsEnabled="{Binding ElementName=RootGrid, Path=DataContext.CanEdit}" Style="{StaticResource IconButtonStyle}">
                                                     <FontIcon Glyph="&#xE8AB;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
                                                     <Button.Flyout>
                                                         <MenuFlyout>
@@ -546,7 +557,7 @@
                                                         </MenuFlyout>
                                                     </Button.Flyout>
                                                 </Button>
-                                                <Button x:Uid="TileRemoveButton" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="RemoveButton_Click">
+                                                <Button x:Uid="TileRemoveButton" IsEnabled="{Binding ElementName=RootGrid, Path=DataContext.CanEdit}" Style="{StaticResource IconButtonStyle}" Tag="{x:Bind}" Click="RemoveButton_Click">
                                                     <FontIcon Glyph="&#xE711;" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
                                                 </Button>
                                             </StackPanel>
@@ -598,6 +609,7 @@
                             <Rectangle Grid.Column="2" Height="1" Fill="{ThemeResource AppPanelBorderBrush}" Margin="12,0" VerticalAlignment="Center"/>
                             <Button
                                 x:Uid="AddAudioButton"
+                                IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                 Grid.Column="3"
                                 Click="AddAudioButton_Click"
                                 Style="{StaticResource AddSectionButtonStyle}">
@@ -622,7 +634,7 @@
                                 ScrollViewer.VerticalScrollMode="Disabled"
                                 ItemsSource="{x:Bind ViewModel.AudioTracks}"
                                 SelectionMode="None"
-                                CanReorderItems="True"
+                                CanReorderItems="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                 AllowDrop="True"
                                 DragItemsStarting="AudioTracksListView_DragItemsStarting"
                                 DragItemsCompleted="List_DragItemsCompleted"
@@ -746,6 +758,7 @@
                                                 <Button
                                                     Grid.Column="6"
                                                     x:Uid="RemoveAudioTrackButton"
+                                                    IsEnabled="{Binding ElementName=RootGrid, Path=DataContext.CanEdit}"
                                                     Style="{StaticResource IconButtonStyle}"
                                                     Tag="{x:Bind}"
                                                     Click="RemoveAudioTrackButton_Click"
@@ -842,7 +855,7 @@
 
                 <StackPanel Grid.Column="1" Spacing="4" Margin="16,0,0,0" VerticalAlignment="Center">
                     <TextBlock x:Uid="AudioMatchLabel" FontSize="11" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    <ComboBox x:Name="AudioMatchCombo" SelectedIndex="0" SelectionChanged="AudioMatchCombo_SelectionChanged">
+                    <ComboBox x:Name="AudioMatchCombo" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" SelectedIndex="0" SelectionChanged="AudioMatchCombo_SelectionChanged">
                         <ComboBoxItem x:Uid="AudioMatchLoopItem" Tag="Loop"/>
                         <ComboBoxItem x:Uid="AudioMatchTrimItem" Tag="Trim"/>
                         <ComboBoxItem x:Uid="AudioMatchFitSlidesItem" Tag="FitSlides"/>
@@ -873,6 +886,7 @@
 
             <Button
                 x:Uid="PreviewRotateButton"
+                IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                 Style="{StaticResource IconButtonStyle}"
                 HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24"
                 Click="PreviewRotateButton_Click"
