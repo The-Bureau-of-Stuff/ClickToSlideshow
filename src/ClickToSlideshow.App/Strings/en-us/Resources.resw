@@ -147,7 +147,7 @@ To add more photos, use the + beside SLIDES, or drag them, or a folder of them, 
 
 Remove takes a slide out of the show only. The photo itself stays where it is.
 
-Undo takes back moves, sorts, rotations, and photos or music added and removed, up to the last 20. It doesn't undo changes to durations, transitions or options.
+Undo takes back moves (dragged or by keys), sorts, rotations, a slide's own duration or transition, and photos or music added, removed or dragged into a new order, up to the last 20. It doesn't undo changes in Options, which apply to the whole show.
 
 The Zoom slider changes the size of the thumbnails. The keys for all of this are in Keyboard shortcuts.</value></data>
   <data name="HelpDurationsTitle" xml:space="preserve"><value>How long each slide shows</value></data>

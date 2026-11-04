@@ -334,9 +334,7 @@
                                 SelectionMode="Extended"
                                 IsItemClickEnabled="False"
                                 Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
-                                SelectionChanged="SlidesGridView_SelectionChanged"
-                                DragItemsStarting="SlidesGridView_DragItemsStarting"
-                                DragItemsCompleted="List_DragItemsCompleted">
+                                SelectionChanged="SlidesGridView_SelectionChanged">
                 <GridView.Resources>
                     <!-- GridViewItem's default template paints PointerOver/Pressed/Selected chrome
                          above the item's own content, washing out the always-visible corner
@@ -636,8 +634,6 @@
                                 SelectionMode="None"
                                 CanReorderItems="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                 AllowDrop="True"
-                                DragItemsStarting="AudioTracksListView_DragItemsStarting"
-                                DragItemsCompleted="List_DragItemsCompleted"
                                 Visibility="{Binding ShowEmptyAudioState, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="vm:AudioTrackItem">

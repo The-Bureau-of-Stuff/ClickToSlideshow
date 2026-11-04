@@ -186,12 +186,6 @@ public sealed partial class MainWindow : Window
         ViewModel.Undo();
     }
 
-    private void SlidesGridView_DragItemsStarting(object sender, DragItemsStartingEventArgs e) => ViewModel.BeginSlideDrag();
-
-    private void AudioTracksListView_DragItemsStarting(object sender, DragItemsStartingEventArgs e) => ViewModel.BeginAudioTrackDrag();
-
-    private void List_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args) => ViewModel.EndDrag();
-
     private void PlayButton_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.Slides.Count == 0 || !ViewModel.CanEdit)
@@ -468,19 +462,20 @@ public sealed partial class MainWindow : Window
         var menuItem = (MenuFlyoutItem)sender;
         if (menuItem.Tag is SlideItem item)
         {
-            item.TransitionIn = menuItem.CommandParameter is string kindName
-                ? Enum.Parse<TransitionKind>(kindName)
-                : null;
+            ViewModel.SetTransitionIn(
+                [item], menuItem.CommandParameter is string kindName ? Enum.Parse<TransitionKind>(kindName) : null);
         }
     }
 
     // NumberBox's Minimum=0 doubles as "use the project default" (SlideItem.DurationMsOrZero) —
     // 0 or NaN both clear the override rather than writing a nonsensical zero-length slide.
+    // ValueChanged fires on a committed value (Enter, leaving the box, a spin button), not per
+    // keystroke, so each is one undo step; Ctrl+Z inside the box still undoes the typing.
     private void DurationNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         if (sender.Tag is SlideItem item)
         {
-            item.DurationMs = double.IsNaN(args.NewValue) || args.NewValue <= 0 ? null : (int)args.NewValue;
+            ViewModel.SetDuration([item], double.IsNaN(args.NewValue) || args.NewValue <= 0 ? null : (int)args.NewValue);
         }
     }
 

@@ -109,75 +109,101 @@ public class MainViewModelReorderTests
         items.Insert(to, item);
     }
 
+    // Gavin's 2026-11-04 retest: a change, then a drag, then Ctrl+Z undid the change before the
+    // drag, because the drag had recorded nothing. The first undo must take back only the drag and
+    // the second the change. A real add needs files on disk and a dispatcher for thumbnails and
+    // waveforms, so the change before the drag here is a rotate (slides) and a remove (tracks):
+    // either is an undo step the drag must sit on top of.
     [Fact]
-    public void SlideDrag_ThenUndo_RestoresOriginalOrder()
+    public void SlideDrag_AfterAnotherChange_IsItsOwnUndoStep()
     {
         MainViewModel viewModel = CreateViewModelWithSlides("a", "b", "c");
+        viewModel.RotateSelected([viewModel.Slides[0]], clockwise: true);
 
-        viewModel.BeginSlideDrag();
         DragWithin(viewModel.Slides, from: 0, to: 2);
-        viewModel.EndDrag();
         Assert.Equal(["b", "c", "a"], SourcePaths(viewModel));
 
         viewModel.Undo();
-
         Assert.Equal(["a", "b", "c"], SourcePaths(viewModel));
-    }
-
-    // A multi-item drag is several Remove/Insert pairs. One Undo must take back the whole drag,
-    // and the next Undo must reach the step before it rather than another part of the drag.
-    [Fact]
-    public void MultiItemSlideDrag_IsOneUndoStep()
-    {
-        MainViewModel viewModel = CreateViewModelWithSlides("a", "b", "c", "d");
-        viewModel.MoveSelected([viewModel.Slides[0]], delta: 1);
-        Assert.Equal(["b", "a", "c", "d"], SourcePaths(viewModel));
-
-        viewModel.BeginSlideDrag();
-        DragWithin(viewModel.Slides, from: 0, to: 3);
-        DragWithin(viewModel.Slides, from: 0, to: 3);
-        viewModel.EndDrag();
-        Assert.Equal(["c", "d", "b", "a"], SourcePaths(viewModel));
+        Assert.Equal(90, viewModel.Slides[0].RotationDegrees);
 
         viewModel.Undo();
-        Assert.Equal(["b", "a", "c", "d"], SourcePaths(viewModel));
-
-        viewModel.Undo();
-        Assert.Equal(["a", "b", "c", "d"], SourcePaths(viewModel));
-    }
-
-    // A drag dropped where it started changes nothing, so it must not leave an empty undo step
-    // that swallows the next Ctrl+Z.
-    [Fact]
-    public void SlideDrag_WithNoChange_RecordsNoUndoStep()
-    {
-        MainViewModel viewModel = CreateViewModelWithSlides("a", "b", "c");
-        viewModel.MoveSelected([viewModel.Slides[0]], delta: 1);
-
-        viewModel.BeginSlideDrag();
-        viewModel.EndDrag();
-        viewModel.Undo();
-
-        Assert.Equal(["a", "b", "c"], SourcePaths(viewModel));
+        Assert.Equal(0, viewModel.Slides[0].RotationDegrees);
     }
 
     [Fact]
-    public void AudioTrackDrag_ThenUndo_RestoresOriginalOrder()
+    public void AudioTrackDrag_AfterAnotherChange_IsItsOwnUndoStep()
     {
         var viewModel = new MainViewModel(null!);
         foreach (string path in (string[])["one.mp3", "two.mp3", "three.mp3"])
         {
             viewModel.AudioTracks.Add(new AudioTrackItem(new AudioTrack { SourcePath = path, DurationMs = 1000 }));
         }
+        viewModel.RemoveAudioTrack(viewModel.AudioTracks[0]);
 
-        viewModel.BeginAudioTrackDrag();
-        DragWithin(viewModel.AudioTracks, from: 2, to: 0);
-        viewModel.EndDrag();
-        Assert.Equal(["three.mp3", "one.mp3", "two.mp3"], viewModel.AudioTracks.Select(t => t.FileName));
+        DragWithin(viewModel.AudioTracks, from: 1, to: 0);
+        Assert.Equal(["three.mp3", "two.mp3"], viewModel.AudioTracks.Select(t => t.FileName));
 
         viewModel.Undo();
+        Assert.Equal(["two.mp3", "three.mp3"], viewModel.AudioTracks.Select(t => t.FileName));
+        Assert.Equal([1, 2], viewModel.AudioTracks.Select(t => t.TrackNumber));
 
+        viewModel.Undo();
         Assert.Equal(["one.mp3", "two.mp3", "three.mp3"], viewModel.AudioTracks.Select(t => t.FileName));
-        Assert.Equal([1, 2, 3], viewModel.AudioTracks.Select(t => t.TrackNumber));
+    }
+
+    [Fact]
+    public void SetDuration_OnSeveralSlides_IsOneUndoStep()
+    {
+        MainViewModel viewModel = CreateViewModelWithSlides("a", "b", "c");
+        viewModel.SetDuration([viewModel.Slides[0]], 2000);
+
+        viewModel.SetDuration([viewModel.Slides[0], viewModel.Slides[1]], 6000);
+        Assert.Equal([6000, 6000, null], viewModel.Slides.Select(s => s.DurationMs));
+
+        viewModel.Undo();
+        Assert.Equal([2000, null, null], viewModel.Slides.Select(s => s.DurationMs));
+
+        viewModel.Undo();
+        Assert.Equal([null, null, null], viewModel.Slides.Select(s => s.DurationMs));
+    }
+
+    // The duration box raises ValueChanged again when an undo puts its bound value back; that echo
+    // sets the value the slide already has and must not record a step that blocks the next undo.
+    [Fact]
+    public void SetDuration_ToTheCurrentValue_RecordsNoUndoStep()
+    {
+        MainViewModel viewModel = CreateViewModelWithSlides("a", "b");
+        viewModel.RotateSelected([viewModel.Slides[0]], clockwise: true);
+
+        viewModel.SetDuration([viewModel.Slides[0]], null);
+        viewModel.Undo();
+
+        Assert.Equal(0, viewModel.Slides[0].RotationDegrees);
+    }
+
+    [Fact]
+    public void SetDuration_ThenUndo_PutsTheRuntimeBack()
+    {
+        MainViewModel viewModel = CreateViewModelWithSlides("a", "b");
+        int runtimeBefore = viewModel.RuntimeMs;
+
+        viewModel.SetDuration([viewModel.Slides[0]], viewModel.DefaultSlideMs + 3000);
+        Assert.Equal(runtimeBefore + 3000, viewModel.RuntimeMs);
+
+        viewModel.Undo();
+        Assert.Equal(runtimeBefore, viewModel.RuntimeMs);
+    }
+
+    [Fact]
+    public void SetTransitionIn_ThenUndo_RestoresEachSlidesOwnTransition()
+    {
+        MainViewModel viewModel = CreateViewModelWithSlides("a", "b");
+        viewModel.SetTransitionIn([viewModel.Slides[0]], TransitionKind.Cut);
+
+        viewModel.SetTransitionIn([viewModel.Slides[0], viewModel.Slides[1]], TransitionKind.PushLeft);
+        viewModel.Undo();
+
+        Assert.Equal([TransitionKind.Cut, null], viewModel.Slides.Select(s => s.TransitionIn));
     }
 }

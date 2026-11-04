@@ -37,7 +37,10 @@
 - **Ctrl+Z.** Ctrl+Z only undid anything while a slide in the grid had focus. It now undoes
   wherever you are in the window, the same as the Undo button.
 - **Undo a drag.** Dragging a slide or a music track into a new place couldn't be undone. Undo
-  now puts it back, one drag at a time, however many items you dragged together.
+  now puts it back, one drag at a time.
+- **Undo a slide's duration or transition.** Changing one slide's time or transition couldn't
+  be undone. Undo now puts it back. Changes in Options, which apply to the whole show, still
+  aren't undone.
 - **Editing while saving.** While a video or PowerPoint is saving, the show can no longer be
   changed: editing, Undo, the options, Open, Save and Play are turned off until the save
   finishes or you cancel it. Before, they all looked ready, and Save did nothing.

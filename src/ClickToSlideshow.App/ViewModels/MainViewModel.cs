@@ -40,11 +40,6 @@ public partial class MainViewModel : ObservableObject
     // this VM didn't initiate itself.
     private bool _suppressCollectionTracking;
 
-    // Restores the order a drag-reorder started from. Taken when the drag starts because the lists
-    // reorder by Remove then Insert, never Move, and a multi-item drag is several of those pairs:
-    // only the order before the first of them can undo the whole drag as one step.
-    private Action? _restoreOrderBeforeDrag;
-
     public MainViewModel(DispatcherQueue dispatcherQueue)
     {
         _dispatcherQueue = dispatcherQueue;
@@ -593,7 +588,7 @@ public partial class MainViewModel : ObservableObject
     // per moved item.
     private void ApplyOrder(List<SlideItem> newOrder)
     {
-        Action restorePrevious = CaptureOrder(Slides, RenumberSlides);
+        Action restorePrevious = RestoreOrder(Slides, Slides.ToList(), RenumberSlides);
 
         _suppressCollectionTracking = true;
         Slides.Clear();
@@ -607,10 +602,9 @@ public partial class MainViewModel : ObservableObject
         _undoStack.Push(restorePrevious);
     }
 
-    // Returns an action that puts items back in the order they are in now.
-    private Action CaptureOrder<T>(ObservableCollection<T> items, Action renumber)
+    // Returns an action that puts items back in order.
+    private Action RestoreOrder<T>(ObservableCollection<T> items, List<T> order, Action renumber)
     {
-        List<T> order = items.ToList();
         return () =>
         {
             _suppressCollectionTracking = true;
@@ -624,22 +618,58 @@ public partial class MainViewModel : ObservableObject
         };
     }
 
-    // Called by MainWindow from each list's DragItemsStarting and DragItemsCompleted. The undo
-    // step is recorded by the drag's first change (RecordDragStep), so a drag dropped back where
-    // it started records nothing.
-    public void BeginSlideDrag() => _restoreOrderBeforeDrag = CaptureOrder(Slides, RenumberSlides);
-
-    public void BeginAudioTrackDrag() => _restoreOrderBeforeDrag = CaptureOrder(AudioTracks, RenumberAudioTracks);
-
-    public void EndDrag() => _restoreOrderBeforeDrag = null;
-
-    private void RecordDragStep()
+    // A list's own drag-reorder is the only untracked change, and it arrives as Remove then Insert,
+    // never Move. The Remove starts it, so the order before the drag is the list now with the
+    // removed item put back; the Insert records nothing. Taken from the change itself rather than
+    // from DragItemsStarting, which the audio list never raised (Gavin's 2026-11-04 retest: undoing
+    // a track drag undid the add before it). Each item dragged is a step of its own, but neither
+    // list lets more than one item be dragged at a time.
+    private void RecordDragStep<T>(ObservableCollection<T> items, NotifyCollectionChangedEventArgs e, Action renumber)
     {
-        if (_restoreOrderBeforeDrag is not null)
+        if (e.Action != NotifyCollectionChangedAction.Remove || e.OldItems is null)
         {
-            _undoStack.Push(_restoreOrderBeforeDrag);
-            _restoreOrderBeforeDrag = null;
+            return;
         }
+
+        List<T> before = items.ToList();
+        before.InsertRange(e.OldStartingIndex, e.OldItems.Cast<T>());
+        _undoStack.Push(RestoreOrder(items, before, renumber));
+    }
+
+    // A tile's duration box and transition menu: one undo step per committed change, however many
+    // slides it covers. A slide that already has the value records nothing, which also keeps the
+    // duration box's ValueChanged, raised when an undo puts its bound value back, from adding a step.
+    public void SetDuration(IReadOnlyList<SlideItem> slides, int? durationMs) =>
+        SetPerSlide(slides, slide => slide.DurationMs, (slide, value) => slide.DurationMs = value, durationMs);
+
+    public void SetTransitionIn(IReadOnlyList<SlideItem> slides, TransitionKind? kind) =>
+        SetPerSlide(slides, slide => slide.TransitionIn, (slide, value) => slide.TransitionIn = value, kind);
+
+    private void SetPerSlide<T>(IReadOnlyList<SlideItem> slides, Func<SlideItem, T> get, Action<SlideItem, T> set, T value)
+    {
+        List<(SlideItem Item, T Previous)> changed = slides
+            .Where(slide => !EqualityComparer<T>.Default.Equals(get(slide), value))
+            .Select(slide => (slide, get(slide)))
+            .ToList();
+        if (changed.Count == 0 || !CanEdit)
+        {
+            return;
+        }
+
+        foreach ((SlideItem item, _) in changed)
+        {
+            set(item, value);
+        }
+        RecomputeRuntime();
+
+        _undoStack.Push(() =>
+        {
+            foreach ((SlideItem item, T previous) in changed)
+            {
+                set(item, previous);
+            }
+            RecomputeRuntime();
+        });
     }
 
     public void RotateSelected(IReadOnlyList<SlideItem> selected, bool clockwise)
@@ -1099,8 +1129,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        // GridView's own drag-reorder mutated Slides directly.
-        RecordDragStep();
+        RecordDragStep(Slides, e, RenumberSlides);
         RenumberSlides();
     }
 
@@ -1111,7 +1140,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        RecordDragStep();
+        RecordDragStep(AudioTracks, e, RenumberAudioTracks);
         RenumberAudioTracks();
     }
 
