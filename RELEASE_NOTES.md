@@ -41,6 +41,8 @@
 - **Undo a slide's duration or transition.** Changing one slide's time or transition couldn't
   be undone. Undo now puts it back. Changes in Options, which apply to the whole show, still
   aren't undone.
+- **Runtime bar after a slide's duration change.** Giving one slide its own time didn't update
+  the show's total length at the bottom of the window. It now updates straight away.
 - **Editing while saving.** While a video or PowerPoint is saving, the show can no longer be
   changed: editing, Undo, the options, Open, Save and Play are turned off until the save
   finishes or you cancel it. Before, they all looked ready, and Save did nothing.
