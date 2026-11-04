@@ -40,6 +40,9 @@ public partial class MainViewModel : ObservableObject
     // this VM didn't initiate itself.
     private bool _suppressCollectionTracking;
 
+    // Set by the first Remove of a slide drag; see BeginSlideDrag.
+    private bool _slideDragStepRecorded;
+
     public MainViewModel(DispatcherQueue dispatcherQueue)
     {
         _dispatcherQueue = dispatcherQueue;
@@ -622,19 +625,27 @@ public partial class MainViewModel : ObservableObject
     // never Move. The Remove starts it, so the order before the drag is the list now with the
     // removed item put back; the Insert records nothing. Taken from the change itself rather than
     // from DragItemsStarting, which the audio list never raised (Gavin's 2026-11-04 retest: undoing
-    // a track drag undid the add before it). Each item dragged is a step of its own, but neither
-    // list lets more than one item be dragged at a time.
-    private void RecordDragStep<T>(ObservableCollection<T> items, NotifyCollectionChangedEventArgs e, Action renumber)
+    // a track drag undid the add before it). Returns whether it recorded a step.
+    private bool RecordDragStep<T>(ObservableCollection<T> items, NotifyCollectionChangedEventArgs e, Action renumber)
     {
         if (e.Action != NotifyCollectionChangedAction.Remove || e.OldItems is null)
         {
-            return;
+            return false;
         }
 
         List<T> before = items.ToList();
         before.InsertRange(e.OldStartingIndex, e.OldItems.Cast<T>());
         _undoStack.Push(RestoreOrder(items, before, renumber));
+        return true;
     }
+
+    // The slide grid's Extended selection drags every selected tile, a Remove/Insert pair per tile,
+    // so only the first Remove of a drag may record a step. MainWindow calls these from the grid's
+    // DragItemsStarting and DragItemsCompleted, which the grid does raise; the track list needs
+    // neither, since its SelectionMode="None" drags one track at a time.
+    public void BeginSlideDrag() => _slideDragStepRecorded = false;
+
+    public void EndSlideDrag() => _slideDragStepRecorded = false;
 
     // A tile's duration box and transition menu: one undo step per committed change, however many
     // slides it covers. A slide that already has the value records nothing, which also keeps the
@@ -1129,7 +1140,10 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        RecordDragStep(Slides, e, RenumberSlides);
+        if (!_slideDragStepRecorded)
+        {
+            _slideDragStepRecorded = RecordDragStep(Slides, e, RenumberSlides);
+        }
         RenumberSlides();
     }
 

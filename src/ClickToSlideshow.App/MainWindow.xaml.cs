@@ -186,6 +186,11 @@ public sealed partial class MainWindow : Window
         ViewModel.Undo();
     }
 
+    private void SlidesGridView_DragItemsStarting(object sender, DragItemsStartingEventArgs e) => ViewModel.BeginSlideDrag();
+
+    private void SlidesGridView_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args) =>
+        ViewModel.EndSlideDrag();
+
     private void PlayButton_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.Slides.Count == 0 || !ViewModel.CanEdit)

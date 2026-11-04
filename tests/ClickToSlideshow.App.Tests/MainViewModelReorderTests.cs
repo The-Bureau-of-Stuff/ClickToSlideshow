@@ -131,6 +131,28 @@ public class MainViewModelReorderTests
         Assert.Equal(0, viewModel.Slides[0].RotationDegrees);
     }
 
+    // The grid's Extended selection drags every selected tile, a Remove/Insert pair each. One Undo
+    // must take back the whole drag, and the next must reach the step before it, not part of the drag.
+    [Fact]
+    public void MultiTileSlideDrag_IsOneUndoStep()
+    {
+        MainViewModel viewModel = CreateViewModelWithSlides("a", "b", "c", "d");
+        viewModel.RotateSelected([viewModel.Slides[0]], clockwise: true);
+
+        viewModel.BeginSlideDrag();
+        DragWithin(viewModel.Slides, from: 0, to: 3);
+        DragWithin(viewModel.Slides, from: 0, to: 3);
+        viewModel.EndSlideDrag();
+        Assert.Equal(["c", "d", "a", "b"], SourcePaths(viewModel));
+
+        viewModel.Undo();
+        Assert.Equal(["a", "b", "c", "d"], SourcePaths(viewModel));
+        Assert.Equal(90, viewModel.Slides[0].RotationDegrees);
+
+        viewModel.Undo();
+        Assert.Equal(0, viewModel.Slides[0].RotationDegrees);
+    }
+
     [Fact]
     public void AudioTrackDrag_AfterAnotherChange_IsItsOwnUndoStep()
     {
