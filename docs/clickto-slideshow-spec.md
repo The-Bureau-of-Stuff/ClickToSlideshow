@@ -372,6 +372,9 @@ background.
 - Space = play/pause, ←/→ = previous/next slide, Esc = exit, F = toggle fullscreen
 - Controls auto-hide after 3 s of no pointer movement; a thin scrub bar on hover
 - Audio plays through `MediaPlayer` in sync with the frame clock
+- Deliberately stays out of Windows' media controls (`CommandManager.IsEnabled = false`), as
+  does the editor's track preview: only the music is in a `MediaPlayer`, so a pause from that
+  panel or a media key would stop the music while the slides ran on
 - Multi-monitor: if more than one display is present, offer the non-primary by default so the
   editor stays visible on the primary
 

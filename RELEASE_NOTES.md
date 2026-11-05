@@ -49,6 +49,9 @@
 - **Missing-extension advice.** When a photo needs a Microsoft Store extension, its message used
   to say to "reload this file", which the app has no way to do. It now says to remove the slide
   and add the photo again.
+- **Windows' media controls.** After music had played, ClickTo: Slideshow appeared in Windows'
+  media controls above the taskbar, whose buttons could pause the music while the slides
+  carried on. It no longer appears there.
 
 ### Corrections
 

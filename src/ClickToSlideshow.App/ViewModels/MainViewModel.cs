@@ -1088,6 +1088,8 @@ public partial class MainViewModel : ObservableObject
     private MediaPlayer CreatePreviewPlayer()
     {
         var player = new MediaPlayer();
+        // Stay out of Windows' media controls: a pause from there would bypass the preview button's state.
+        player.CommandManager.IsEnabled = false;
         player.MediaEnded += OnPreviewEnded;
         player.MediaOpened += OnPreviewOpened;
         return player;

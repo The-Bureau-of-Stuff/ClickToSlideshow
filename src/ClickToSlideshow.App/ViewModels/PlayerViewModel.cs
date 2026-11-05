@@ -64,6 +64,8 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (_project.AudioTracks.Count > 0)
         {
             _audioPlayer = new MediaPlayer();
+            // Stay out of Windows' media controls: a pause from there would stop the music while the slides ran on.
+            _audioPlayer.CommandManager.IsEnabled = false;
             _audioPlayer.MediaEnded += OnAudioTrackEnded;
             _audioPlayer.MediaOpened += OnAudioOpened;
             _audioPlayer.Source = MediaSource.CreateFromUri(new Uri(_project.AudioTracks[0].PlayablePath));
