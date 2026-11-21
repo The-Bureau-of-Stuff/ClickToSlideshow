@@ -1,6 +1,6 @@
 # ClickTo: Slideshow — Release notes
 
-## 1.0.2 — unreleased
+## 1.0.2 — 2026-11-21
 
 ### Improvements
 
