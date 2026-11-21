@@ -86,7 +86,7 @@
                          empty-project no-op is handled in each click handler itself, because
                          x:Bind + Converter doesn't compile when the code-behind root is a Window
                          (not FrameworkElement), a WinUI-desktop limitation confirmed in the
-                         sibling Img2PDF app; the Visibility bindings below use {Binding} for the
+                         sibling ClickToPDF app; the Visibility bindings below use {Binding} for the
                          same reason. -->
                     <Button
                         x:Uid="PlayButton"
@@ -122,7 +122,7 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Hand-rolled instead of Expander — see Img2PDF.App's MainWindow.xaml for the
+            <!-- Hand-rolled instead of Expander — see ClickToPDF.App's MainWindow.xaml for the
                  original ExpanderHeaderBackground/ExpanderContentBackground theme-key rationale;
                  ported unchanged since it's the same WindowsAppSDK version. -->
             <StackPanel Grid.Row="1" Margin="12,0,12,8">
@@ -419,7 +419,7 @@
 
                                         <!-- Plain text, not ProgressRing: ProgressRing.IsActive crashed
                                              natively inside a virtualized GridView item template in
-                                             the sibling Img2PDF app — same WindowsAppSDK version. -->
+                                             the sibling ClickToPDF app — same WindowsAppSDK version. -->
                                         <TextBlock
                                             x:Uid="LoadingText"
                                             Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"
@@ -502,7 +502,7 @@
                                                 TextTrimming="CharacterEllipsis" MaxLines="1"/>
                                         </Border>
 
-                                        <!-- One pill, not four separate chips — see Img2PDF.App's
+                                        <!-- One pill, not four separate chips — see ClickToPDF.App's
                                              MainWindow.xaml for the rationale; ported unchanged.
                                              Tile_PointerEntered/Exited raise this pill's Opacity on
                                              hover rather than toggling Visibility. -->

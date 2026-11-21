@@ -1,6 +1,6 @@
 # ClickTo: Slideshow — Decision Record
 
-Status: decisions locked 2026-09-01. Successor app to ClickTo: PDF (repo `Img2PDF`).
+Status: decisions locked 2026-09-01. Successor app to ClickTo: PDF (repo `Img2PDF`, now `ClickToPDF`).
 Same workflow: select files/folder in Explorer → right-click → grid UI → options → Play or Save.
 
 Goal stated: **feature-complete v1**, willing to take longer rather than defer core features to a v2.
@@ -237,7 +237,7 @@ invoke either app.
 
 | Piece | Reuse |
 |---|---|
-| `Img2PDF.ShellExtension` (whole vcxproj) | ~95% — new CLSID, exe name, titles, extension list |
+| `Img2PDF.ShellExtension` (now `ClickToPDF.ShellExtension`; whole vcxproj) | ~95% — new CLSID, exe name, titles, extension list |
 | `App.xaml.cs` activation + `--list`/`--skipped` arg parsing | 100% |
 | `AppLog`, `AppSettings`, `UndoStack`, `NaturalSortComparer`, `SaveFileNaming`, converters | 100% |
 | `PageItem` → `SlideItem` | ~85% — add `DurationMs`, `TransitionIn` |
@@ -245,7 +245,7 @@ invoke either app.
 | `MainWindow.xaml` shell | ~70% |
 | Save progress + cancel UI | 100% — and now genuinely needed (36k frames for a 300-photo show) |
 | MSIX/wapproj/signing + `docs/store/*` scaffold | ~90% |
-| `Img2PDF.Core/Pdf/*` | 0% — replaced by the frame pipeline |
+| `Img2PDF.Core/Pdf/*` (now `ClickToPDF.Core/Pdf/*`) | 0% — replaced by the frame pipeline |
 
 The `.list` temp-file IPC carries over unchanged and matters more here — selections of 300+ photos
 are normal.

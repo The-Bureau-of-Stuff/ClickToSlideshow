@@ -5,7 +5,7 @@ namespaces; supersedes the `Img2Show` codename this doc originally proposed)*
 **Product name:** ClickTo: Slideshow
 **Target:** Windows 11 (22H2+), Windows 10 20H1+ as secondary
 **Distribution:** Microsoft Store
-**Status:** greenfield; heavy source-level reuse from ClickTo: PDF (`Img2PDF`)
+**Status:** greenfield; heavy source-level reuse from ClickTo: PDF (`ClickToPDF`)
 **Companion document:** `clickto-slideshow/decisions.md` — the decision record this spec implements
 
 ---
@@ -112,7 +112,7 @@ both pure managed. The About box's third-party list grows by two lines.
 
 ### 4.1 Shell extension (`ClickToSlideshow.ShellExtension`)
 
-Ported from `Img2PDF.ShellExtension`. New CLSID, new exe name, new titles, new extension
+Ported from `ClickToPDF.ShellExtension`. New CLSID, new exe name, new titles, new extension
 table. Everything else — module-path resolution, the packaged-vs-flat exe layout fallback,
 `ActivatePackagedApp` with `CoAllowSetForegroundWindow`, `GetSelectedPaths`, `ExpandFolder`,
 `WriteLinesFile` — carries over unchanged.
@@ -209,7 +209,7 @@ values, so switching back to `Loop` restores the user's timings exactly.
 
 ### 4.3 Main app — editor window (`ClickToSlideshow.App`)
 
-Single window, ported from `Img2PDF.App`'s `MainWindow`. No menu bar, no ribbon, no settings
+Single window, ported from `ClickToPDF.App`'s `MainWindow`. No menu bar, no ribbon, no settings
 dialog beyond the inline expander.
 
 **Slide grid.** Virtualised `GridView`, drag-reorder, multi-select, sort (name-natural, date
@@ -476,7 +476,7 @@ embedded project JSON custom part, and slide-notes metadata. Verify in real Powe
 *Most self-contained milestone — can be swapped with M6 if convenient.*
 
 **M6 — Shell extension.**
-Port from `Img2PDF.ShellExtension`: new CLSID, new titles, combined image+audio extension
+Port from `ClickToPDF.ShellExtension`: new CLSID, new titles, combined image+audio extension
 table. Register per-user (HKCU) via `regsvr32` for dev testing — no admin, fully reversible.
 *Expect this to surface under "Show more options" only; main-menu placement requires the
 MSIX manifest registration that does not exist until M7.*

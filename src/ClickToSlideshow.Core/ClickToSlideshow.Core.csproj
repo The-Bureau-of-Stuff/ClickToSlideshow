@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Pinned explicitly, matching spec §3.2 / Img2PDF's own version: Win2D 1.2.0's own
+    <!-- Pinned explicitly, matching spec §3.2 / ClickToPDF's own version: Win2D 1.2.0's own
          nuspec transitively pulls WindowsAppSDK 1.5.240227000, whose MrtCore.PriGen.targets
          defaults RuntimeIdentifiers to legacy "win10-*" names the .NET 8 SDK's RID graph no
          longer recognizes (NETSDK1083). 2.3.1 doesn't carry that default. -->

@@ -25,7 +25,7 @@ transitions, MP4 renderer, audio muxer, PPTX writer/reader, live-playback suppor
 `ClickToSlideshow.Cli` (headless render, no UI), `ClickToSlideshow.App` (WinUI 3 editor shell +
 fullscreen player), `ClickToSlideshow.ShellExtension` (native C++/WRL `IExplorerCommand`), and
 `ClickToSlideshow.Package` (wapproj → MSIX), plus `ClickToSlideshow.Core.Tests` and
-`ClickToSlideshow.App.Tests` (xunit). `.App` is ported from `Img2PDF.App`'s
+`ClickToSlideshow.App.Tests` (xunit). `.App` is ported from `ClickToPDF.App`'s
 `MainWindow`/`MainViewModel`
 (CommunityToolkit.Mvvm, unpackaged `WindowsPackageType=None`, same `WindowsAppSDKSelfContained=false`
 pairing as `.Cli`/M0), with Slide/AudioTrack-specific pieces (duration badges, transition
@@ -42,7 +42,7 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   `Slide.RotationDegrees` stays the single source of truth for rotation.
 - `src/ClickToSlideshow.Core/Imaging/SlideImageInspector.cs` — lightweight header-only
   inspection and thumbnail extraction for the grid (embedded-thumbnail-first, falling back to a
-  scaled decode), ported from `Img2PDF.Core`'s `ImageInspector`.
+  scaled decode), ported from `ClickToPDF.Core`'s `ImageInspector`.
 - `src/ClickToSlideshow.Core/Audio/OggAudioTranscoder.cs` — managed Ogg Vorbis/Opus decode to a
   cached temp WAV (Windows has no decoder for them); `AudioTrack.PlayablePath` is what every
   audio consumer opens, `SourcePath` is what gets saved.
@@ -143,7 +143,7 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   wording, a resw string for one file and another for many.
 - `src/ClickToSlideshow.App/State/SaveFileNaming.cs` (M4) — default output filename
   (`Slideshow_yyyy-MM-dd{extension}`) and `" (2)"`/`" (3)"` collision resolution, ported from
-  `Img2PDF.App`'s file of the same name (its own doc comment explains why a date stamp beats a
+  `ClickToPDF.App`'s file of the same name (its own doc comment explains why a date stamp beats a
   source-derived name: it avoids the Save dialog's own folder-name-autocomplete collision).
 - `src/ClickToSlideshow.App/ViewModels/SlideItem.cs` — wraps one `Slide`; domain fields
   (duration/rotation/transition override) write through to the underlying `Slide`, UI-only
@@ -179,7 +179,7 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   uncapped `CompositionTarget.Rendering` — see Known Issues for the real-hardware performance
   numbers this was measured against (comfortably passes).
 - `src/ClickToSlideshow.ShellExtension/ExplorerCommand.cpp` (M6) — `IExplorerCommand` (WRL,
-  ported ~95% from `Img2PDF.ShellExtension` per the decisions doc's reuse table): fixed title
+  ported ~95% from `ClickToPDF.ShellExtension` per the decisions doc's reuse table): fixed title
   "Create slideshow" for any selection count (spec §4.1, no per-count variant), `GetState`
   gated on `SupportedExtensions.h`'s combined image+audio table (kept in lockstep with
   `SupportedFiles.ImageExtensions`/`AudioExtensions` — the extension never
@@ -197,7 +197,7 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
   writes), and `windows.fileExplorerContextMenus` binding that same CLSID to both `Type="*"`
   and `Type="Directory"` selections. `Identity Name`/`Publisher` are the real Partner Center
   Product identity values (confirmed 2026-09-26); `Publisher` is per account, so it is the same
-  as `Img2PDF.Package`'s. `tools/generate-icons.py` (ported from `Img2PDF`'s script, geometry kept in lockstep
+  as `ClickToPDF.Package`'s. `tools/generate-icons.py` (ported from `ClickToPDF`'s script, geometry kept in lockstep
   with `docs/icon-fanned-frames_1.svg`) generates the full Images/ asset set from one vector
   definition: a fanned stack of three landscape frames on a teal (`#0F6E63`) tile, the front
   frame carrying an amber (`#F2A03D`) foot band with a white play-triangle knockout.
@@ -205,7 +205,7 @@ glyphs, the audio strip, the runtime bar) added on top, plus `PlayerWindow`/`Pla
 ## External Dependencies
 `Microsoft.Graphics.Win2D` 1.2.0 (frame compositing), `Microsoft.WindowsAppSDK` 2.3.1 (pinned —
 see Known Issues), `CommunityToolkit.Mvvm` 8.4.2 (`.App` only — `ObservableObject`/
-`[ObservableProperty]`, no `RelayCommand`/DI container, matching `Img2PDF.App`'s usage).
+`[ObservableProperty]`, no `RelayCommand`/DI container, matching `ClickToPDF.App`'s usage).
 `DocumentFormat.OpenXml` 3.5.1 (PPTX read/write, `.Core` only — pinned to the resolved version;
 3.5.0 wasn't available on nuget.org at the time this was added).
 Bureau.Common (git submodule at `external/Bureau.Common`, from 1.0.1): shared About dialog,

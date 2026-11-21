@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Media;
 namespace ClickToSlideshow.App.ViewModels;
 
 // One tile in the reorder grid. Created immediately with just the underlying Slide so the
-// window can show a placeholder before any decode happens. Unlike Img2PDF's PageItem, rotation
+// window can show a placeholder before any decode happens. Unlike ClickToPDF's PageItem, rotation
 // is NOT derived here — MainViewModel.LoadFolderAsync already resolves it via
 // SlideImageLoader.DetectExifRotationDegreesAsync before constructing the Slide (mirroring
 // ClickToSlideshow.Cli/Program.cs), so Slide.RotationDegrees is already correct at construction

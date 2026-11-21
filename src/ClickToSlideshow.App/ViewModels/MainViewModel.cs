@@ -68,7 +68,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLoading;
 
-    // Editing is locked for the whole of a video or PowerPoint save, as in Img2PDF (Gavin,
+    // Editing is locked for the whole of a video or PowerPoint save, as in ClickToPDF (Gavin,
     // 2026-11-04): the controls bind to CanEdit, and the edit methods below return early while it
     // is false, so a key or drop that reaches them changes nothing either.
     [ObservableProperty]
