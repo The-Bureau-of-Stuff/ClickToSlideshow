@@ -27,3 +27,9 @@ Thumbs.db
 # Python (tools/generate-icons.py)
 __pycache__/
 *.pyc
+
+# Internal files live in the private bureau-internal repo; never commit them here.
+.claude/
+CLAUDE.local.md
+docs/PROGRESS.md
+docs/store/
