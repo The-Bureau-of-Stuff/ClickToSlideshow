@@ -65,7 +65,7 @@ An early design question was whether Windows' `MediaComposition` could do the re
 can't do transitions, so it is used only as a muxer, and every frame is drawn by the app's own
 compositor. The reasoning is in
 [`docs/clickto-slideshow-decisions.md`](docs/clickto-slideshow-decisions.md) and the write-up
-draft [`docs/mediacomposition-writeup-draft.md`](docs/mediacomposition-writeup-draft.md). The
+[`docs/mediacomposition-transitions.md`](docs/mediacomposition-transitions.md). The
 full spec is [`docs/clickto-slideshow-spec.md`](docs/clickto-slideshow-spec.md), and
 [`docs/CURRENT_APPLICATION.md`](docs/CURRENT_APPLICATION.md) describes what was actually built.
 

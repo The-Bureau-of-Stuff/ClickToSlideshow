@@ -1,7 +1,6 @@
 # MediaComposition can't do transitions
 
-*Draft 2 — code and gotchas now verified against `ClickToSlideshow.Core`. Remaining to-dos at the
-bottom.*
+*Developed and tested on Windows 11 Pro 26H1 (build 28000.3501) with Win2D 1.2.0.*
 
 ---
 
@@ -288,9 +287,7 @@ is necessary and nowhere near sufficient. Render real output and look at it.**
 
 ---
 
-`[TO DO before publishing]`
-- Add the Windows version and build this was developed and tested against
-- Decide whether to link the apps. Suggested: one line at the end, not in the opening — the post
-  is stronger as a finding than as a product story, and it'll carry the apps further that way
-- Consider whether the `FrameComposer`/`SlideTimeline` split is worth a short section; it's the
-  part a reader would need to rebuild this, but it may be one section too many
+*This pipeline renders [ClickTo: Slideshow](https://apps.microsoft.com/detail/9PLKC14MGC3N), a
+free Windows app that turns photos and music into a video or a PowerPoint. The design decisions
+behind it, including the alternatives I rejected, are in its
+[decision record](https://github.com/The-Bureau-of-Stuff/ClickToSlideshow/blob/master/docs/clickto-slideshow-decisions.md).*
